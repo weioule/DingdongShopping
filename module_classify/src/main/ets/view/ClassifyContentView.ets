@@ -25,7 +25,9 @@ export struct ClassifyContentView {
   @Prop currentFirstClassifyIndex: number = 0;
   @Prop myFirstClassifyIndex: number = 0;
   @State firstClassifyList: Classify[] = [];
-  @State noScroller: boolean = false;
+  private programmaticScrollTarget: number = -1;
+  private isManualScroll: boolean = false;
+  private scrollResetTimer: number = -1;
   private isVisible: boolean = false
   @State hasAd: boolean = true
   @State state: number = 0;
@@ -40,6 +42,18 @@ export struct ClassifyContentView {
     this.refreshConfigurator?.setTxtReleaseLoad('释放 至下一个分类')
   }
 
+  aboutToDisappear(): void {
+    this.clearProgrammaticScroll();
+  }
+
+  private clearProgrammaticScroll(): void {
+    if (this.scrollResetTimer !== -1) {
+      clearTimeout(this.scrollResetTimer);
+      this.scrollResetTimer = -1;
+    }
+    this.programmaticScrollTarget = -1;
+  }
+
   build() {
     Row() {
       List({ scroller: this.leftListScroller }) {
@@ -52,9 +66,13 @@ export struct ClassifyContentView {
               onClickAction: () => {
                 if (this.currentSecondClassifyIndex !== index) {
                   this.currentSecondClassifyIndex = index
-                  this.noScroller = true
-                  this.rightListScroller.scrollToIndex(this.hasAd ? this.currentSecondClassifyIndex + 1 :
-                  this.currentSecondClassifyIndex, false, ScrollAlign.START)
+                  this.clearProgrammaticScroll()
+                  this.isManualScroll = false
+                  this.programmaticScrollTarget = index
+                  this.rightListScroller.scrollToIndex(this.hasAd ? index + 1 : index, false, ScrollAlign.START)
+                  this.scrollResetTimer = setTimeout(() => {
+                    this.clearProgrammaticScroll()
+                  }, 300)
                 }
               }
             })
@@ -122,6 +140,7 @@ export struct ClassifyContentView {
               return;
             }
 
+
             this.data.reloadData(list as [])
           }
         })
@@ -164,12 +183,29 @@ export struct ClassifyContentView {
       }, (secondClassify: Classify) => JSON.stringify(secondClassify))
     }
     .onScrollIndex((firstIndex: number) => {
-      if (this.noScroller) {
-        //点击tab的时候不处理滚动
-        this.noScroller = false
-      } else {
-        this.currentSecondClassifyIndex = Math.max(this.hasAd ? firstIndex - 1 : firstIndex, 0)
-        this.leftListScroller.scrollToIndex(Math.max(this.hasAd ? firstIndex - 1 : firstIndex, 0))
+      const count = this.data.totalCount()
+      if (count > 0 && this.isManualScroll && this.programmaticScrollTarget === -1) {
+        const index = this.rightListScroller.isAtEnd() ? count - 1 :
+          Math.min(Math.max(firstIndex - (this.hasAd ? 1 : 0), 0), count - 1)
+        this.currentSecondClassifyIndex = index
+        this.leftListScroller.scrollToIndex(index)
+      }
+    })
+    .onDidScroll((scrollOffset: number) => {
+      const count = this.data.totalCount()
+      if (scrollOffset !== 0 && this.isManualScroll && this.programmaticScrollTarget === -1 &&
+        count > 0 && this.rightListScroller.isAtEnd()) {
+        this.currentSecondClassifyIndex = count - 1
+        this.leftListScroller.scrollToIndex(count - 1)
+      }
+    })
+    .onScrollStop(() => {
+      this.clearProgrammaticScroll()
+    })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.isManualScroll = true
+        this.clearProgrammaticScroll()
       }
     })
     .width('100%')

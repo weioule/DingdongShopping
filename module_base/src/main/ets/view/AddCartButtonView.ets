@@ -1,20 +1,30 @@
 import { MyApp } from "../common/Application";
+import { Commodity } from '../bean/ClassifyBean';
+import { CartInfo } from '../bean/CartBean';
+import { CartManager } from '../common/CartManager';
 
 /**
  * @author weioule
  * @date 2025-02-02
  * 加购物车按钮
+ * 角标数据源：@StorageProp('cartInfo') 单向订阅全局购物车（只读不写回），
+ * CartManager 每次修改都会深克隆写入 AppStorage 新引用 → 角标自动刷新，
+ * 不依赖 emitter 监听生命周期，避免组件复用/回收导致的监听失效问题
  */
 @Component
 export struct AddCartButtonView {
-  @Prop cartNum: number = 0;
-  @Prop commodityId: string = '';
-  @State minBuyQuantity: number = 0;
+  @Prop commodity: Commodity = new Commodity();
+  @StorageProp('cartInfo') cartInfo: CartInfo = CartManager.getCartInfo();
+
+  /** 当前商品在购物车中的数量（读取 this.cartInfo 以建立响应式依赖） */
+  private quantityInCart(): number {
+    return CartManager.getCommodityQuantity(this.cartInfo, this.commodity);
+  }
 
   build() {
     RelativeContainer() {
-      if (this.cartNum == 0 && this.minBuyQuantity > 0) {
-        Text(this.minBuyQuantity + '件起购')
+      if (this.quantityInCart() === 0 && this.commodity.minBuyQuantity > 0) {
+        Text(this.commodity.minBuyQuantity + '件起购')
           .maxLines(1)
           .height(26)
           .fontSize(8)
@@ -41,7 +51,7 @@ export struct AddCartButtonView {
           })
       }
 
-      Text((this.cartNum > 99) ? "99+" : `${this.cartNum}`)
+      Text(this.quantityInCart() > 99 ? "99+" : `${this.quantityInCart()}`)
         .height(13)
         .width('auto')
         .borderRadius(10)
@@ -52,7 +62,7 @@ export struct AddCartButtonView {
         .fontSize(MyApp.Font.smallTextSize)
         .minFontSize(MyApp.Font.minimumTextSize)
         .backgroundColor($r('app.color.red_color'))
-        .visibility(this.cartNum > 0 ? Visibility.Visible : Visibility.Hidden)
+        .visibility(this.quantityInCart() > 0 ? Visibility.Visible : Visibility.Hidden)
         .padding({
           top: 1,
           bottom: 1,
@@ -69,7 +79,7 @@ export struct AddCartButtonView {
     .height(30)
     .margin({ bottom: 4 })
     .onClick(() => {
-      this.cartNum++
+      CartManager.addCommodity(this.commodity);
     })
   }
 }

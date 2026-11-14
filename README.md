@@ -41,4 +41,44 @@ github有时不稳定，若动图打不开的话，可以到简书上看效果�
 https://www.jianshu.com/p/86b08aba8d60
 
 
+---
 
+## 项目概览
+
+基于 HarmonyOS NEXT、ArkTS 和 ArkUI 开发的仿叮咚买菜学习项目，实现从商品浏览、搜索、加购到确认订单的核心流程。
+
+## 主要功能
+
+- **首页**：引流 Banner、商品 Banner、瀑布流列表、吸顶及搜索框联动。
+- **分类与搜索**：分类联动、热门搜索、搜索记录/推荐/联想、搜索结果跨列布局。
+- **购物车**：商品勾选与数量管理、优惠券、换购、限量赠品、商品推荐、下拉刷新与上拉加载。
+- **确认订单**：地址选择与新增、送达时间、收货备注、费用明细、支付方式及模拟支付。
+- **数据联动**：购物车本地持久化，商品加购、底部角标和订单数据跨页面同步。
+
+## 项目结构
+
+```text
+entry/                 应用入口
+module_base/           公共组件、工具、路由及数据管理
+module_home/           首页
+module_classify/       分类页
+module_search/         商品搜索
+module_shopping_cart/  购物车与确认订单
+module_user/           用户模块
+module_ai/             AI 搜索与商品推荐
+AppScope/              应用级资源与配置
+```
+
+## 运行项目
+
+1. 使用 DevEco Studio 打开项目根目录。
+2. 等待 ohpm 依赖同步及项目构建完成。
+3. 选择模拟器或真机，运行 `entry` 模块。
+
+## 项目文档
+
+- [文档导航](docs/README.md)：开发者及 AI 的阅读顺序和文档维护规则。
+- [项目简介](docs/product/overview.md)：功能范围、核心流程和数据边界。
+- [项目架构](docs/architecture/README.md)：模块、路由、全局状态和公共资源。
+- [开发约定](docs/guides/development.md)：代码复用、ArkTS 注意事项和验证流程。
+- [修改记录](docs/changelog/README.md)：按日期保存需求背景、改动文件和验证情况。

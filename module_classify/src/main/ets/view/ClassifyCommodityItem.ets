@@ -59,8 +59,7 @@ export struct ClassifyCommodityItem {
             }).layoutWeight(1)
 
             AddCartButtonView({
-              commodityId: this.commodity.commodityId,
-              minBuyQuantity: this.commodity.minBuyQuantity
+              commodity: this.commodity
             })
               .visibility(this.commodity.hasStock ? Visibility.Visible : Visibility.Hidden) //购物车按钮
           }.margin({ top: 5 })

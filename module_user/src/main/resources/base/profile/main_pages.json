@@ -1,5 +1,9 @@
 {
   "src": [
-    "pages/UserPage"
+    "pages/UserPage",
+    "pages/SettingsPage",
+    "pages/MessageCenterPage",
+    "pages/GreenCardPage",
+    "pages/OrderListPage"
   ]
 }

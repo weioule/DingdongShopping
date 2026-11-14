@@ -133,6 +133,7 @@ export namespace MyApp {
     static readonly module_classify: string = 'module_classify';
     static readonly module_search: string = 'module_search';
     static readonly module_shopping_cart: string = 'module_shopping_cart';
+    static readonly module_user: string = 'module_user';
   }
 
 
@@ -145,5 +146,13 @@ export namespace MyApp {
     static readonly searchListPage: string = 'pages/SearchListPage';
     //CartModule
     static readonly shoppingCartPage: string = 'pages/ShoppingCartPage';
+    static readonly confirmOrderPage: string = 'pages/ConfirmOrderPage';
+    static readonly addAddressPage: string = 'pages/AddAddressPage';
+    //UserModule
+    static readonly userPage: string = 'pages/UserPage';
+    static readonly settingsPage: string = 'pages/SettingsPage';
+    static readonly messageCenterPage: string = 'pages/MessageCenterPage';
+    static readonly greenCardPage: string = 'pages/GreenCardPage';
+    static readonly orderListPage: string = 'pages/OrderListPage';
   }
 }

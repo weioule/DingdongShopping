@@ -2,17 +2,25 @@ import { Observable } from 'rxjs/internal/Observable';
 import { SearchCategoryBean as SearchCategoryBean } from '../bean/SearchCategoryBean';
 import { ResultParams } from '../pages/SearchListPage';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
-import { systemDateTime } from '@kit.BasicServicesKit';
+import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
+import { CategorySeedItem, getFirstCategorySeeds, matchCategoryIds } from 'module_base/src/main/ets/common/CategorySeed';
 
 /**
  * @author weioule
  * @date 2025-02-23
+ *
+ * 搜索数据来自 CommodityRepository.search()，
+ * 与首页、分类、AI 买菜共用同一份固定商品仓库，关键词同时匹配商品名和分类名。
  */
 export class SearchListModel {
-  rx_searchCategoryList: Observable<SearchCategoryBean[]>
+  rx_searchCategoryList: Observable<SearchCategoryBean[]>;
   declare searchCategoryList: (list: SearchCategoryBean[]) => void;
-  rx_searchList: Observable<ResultParams>
+  rx_searchList: Observable<ResultParams>;
   declare searchList: (data: ResultParams) => void;
+
+  // 缓存上一次搜索的全量商品结果，用于分页 + 猜你喜欢衔接
+  private lastFullResult: Commodity[] = [];
+  private lastKeyword: string = '';
 
   constructor() {
     this.rx_searchCategoryList = new Observable<SearchCategoryBean[]>((observer) => {
@@ -27,76 +35,102 @@ export class SearchListModel {
     });
   }
 
+  /** 搜索页顶部的分类筛选 Tab，用 CategorySeed 真实分类名 */
   querySearchCategoryList(kw: string): Promise<string> {
     return new Promise((resolve, reject) => {
-      let list: SearchCategoryBean[] = []
-      for (let i = 0; i < 15; i++) {
-        let bean = new SearchCategoryBean()
-        bean.classifyId = i.toString()
-        bean.classifyName = '品类' + i
-        if (i % 4 == 0) {
-          bean.picUrl = $r("app.media.img_product1")
-        } else if (i % 4 == 1) {
-          bean.picUrl = $r("app.media.img_product2")
-        } else if (i % 4 == 2) {
-          bean.picUrl = $r("app.media.img_product3")
-        } else {
-          bean.picUrl = $r("app.media.img_product4")
+      let list: SearchCategoryBean[] = [];
+      let matchedIds: string[] = matchCategoryIds(kw);
+      let categories: CategorySeedItem[] = getFirstCategorySeeds();
+
+      // 如果关键词能命中分类，优先展示匹配的分类
+      if (matchedIds.length > 0) {
+        for (let i = 0; i < categories.length; i++) {
+          let fc: CategorySeedItem = categories[i];
+          // 只取一级分类
+          if (matchedIds.indexOf(fc.id) >= 0 || kw.length === 0) {
+            let bean = new SearchCategoryBean();
+            bean.classifyId = fc.id;
+            bean.classifyName = fc.name;
+            list.push(bean);
+          }
         }
-        list.push(bean)
+        // 至少保留一个兜底
+        if (list.length === 0) {
+          let bean = new SearchCategoryBean();
+          bean.classifyId = 'all';
+          bean.classifyName = '全部';
+          list.push(bean);
+        }
+      } else {
+        // 没命中分类时，显示全部分类作为筛选
+        for (let i = 0; i < categories.length; i++) {
+          let bean = new SearchCategoryBean();
+          bean.classifyId = categories[i].id;
+          bean.classifyName = categories[i].name;
+          list.push(bean);
+        }
       }
+
       this.searchCategoryList(list);
+      resolve('');
     })
   }
 
+  /** 搜索结果分页：第一页从仓库 search 取，后续页取缓存 + 猜你喜欢 */
   querySearchList(params: SearchListParams): Promise<string> {
     return new Promise((resolve, reject) => {
-      let searchList: Commodity[] = []
-      let guessYouLikeList: Commodity[] = []
+      let keyword = params.keyword ?? '';
 
-      if (params.pageNo <= 2) {
-        //假设前面3页都有搜索的数据
-        searchList = this.getList(params);
-      }
-      if (params.pageNo >= 2) {
-        //假设从第3页开始(也就是搜索数据的最后一页)有猜你喜欢的数据，搜索的数据跟猜你喜欢分两个列表，要做衔接展示
-        guessYouLikeList = this.getList(params);
+      // 新关键词或首次搜索，刷新全量结果缓存
+      if (this.lastKeyword !== keyword) {
+        this.lastKeyword = keyword;
+        let repoResult: Commodity[] = CommodityRepository.search(keyword);
+        // 如果搜索完全没结果，用猜你喜欢兜底（所有商品）
+        if (repoResult.length === 0) {
+          repoResult = CommodityRepository.getAll();
+        }
+        this.lastFullResult = repoResult;
       }
 
-      resolve('')
+      let totalSize = this.lastFullResult.length;
+      let pageSize = params.pageSize;
+      let maxPage = Math.max(1, Math.ceil(totalSize / pageSize));
+      let hasNextPage = params.pageNo < maxPage;
+
+      let searchList: Commodity[] = [];
+      let guessYouLikeList: Commodity[] = [];
+
+      // 当前页的切片
+      let start = (params.pageNo - 1) * pageSize;
+      let end = Math.min(start + pageSize, totalSize);
+      if (start < totalSize) {
+        searchList = this.lastFullResult.slice(start, end);
+      }
+
+      // 最后一页：补猜你喜欢（仓库里所有商品，不含已命中的）
+      if (params.pageNo >= maxPage) {
+        let allRepo = CommodityRepository.getAll();
+        let hitIds: Set<string> = new Set();
+        for (let i = 0; i < this.lastFullResult.length; i++) {
+          hitIds.add(this.lastFullResult[i].commodityId);
+        }
+        for (let i = 0; i < allRepo.length && guessYouLikeList.length < pageSize; i++) {
+          if (!hitIds.has(allRepo[i].commodityId)) {
+            guessYouLikeList.push(allRepo[i]);
+          }
+        }
+        hasNextPage = guessYouLikeList.length > 0;
+      }
+
+      resolve('');
 
       this.searchList({
         searchList: searchList,
         currentPage: params.pageNo,
         guessYouLikeList: guessYouLikeList,
-        hasNextPage: params.pageNo < 6 ? true : false
+        hasNextPage: hasNextPage
       });
     })
-  }
-
-  private getList(params: SearchListParams) {
-    let list: Commodity[] = [];
-    for (let i = 0; i < params.pageSize; i++) {
-      let c = new Commodity();
-      c.commodityId = ((params.pageNo - 1) * params.pageSize) + i + '' + systemDateTime.getTime();
-      c.price = 88;
-      c.oldPrice = 100;
-      c.commodityName = '查询商品 500g ' + i;
-      c.commoditySubName = '非常新鲜，值得推荐';
-      if (i % 4 == 0) {
-        c.discountTag = i + '.5折';
-        c.commodityPic = $r("app.media.img_product1");
-      } else if (i % 4 == 1) {
-        c.commodityPic = $r("app.media.img_product2");
-      } else if (i % 4 == 2) {
-        c.commodityPic = $r("app.media.img_product3");
-      } else {
-        c.commodityPic = $r("app.media.img_product4");
-      }
-
-      list.push(c);
-    }
-    return list;
   }
 }
 

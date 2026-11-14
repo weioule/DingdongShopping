@@ -1,5 +1,7 @@
 {
   "src": [
-    "pages/ShoppingCartPage"
+    "pages/ShoppingCartPage",
+    "pages/ConfirmOrderPage",
+    "pages/AddAddressPage"
   ]
 }

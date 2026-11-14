@@ -28,11 +28,7 @@ export struct HomeBannersView {
               .width(55)
               .height(55)
               .objectFit(ImageFit.Cover)
-              .border({//为了体现图片的轮廓
-                width: 1,
-                radius: 50,
-                color: Color.Red
-              })
+              .borderRadius(50)
           }
           .height(110)
           .border({ radius: 10 })

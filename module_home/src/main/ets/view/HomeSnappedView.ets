@@ -78,11 +78,7 @@ export struct HomeSnappedView {
                   .width(70)
                   .height(70)
                   .objectFit(ImageFit.Cover)
-                  .border({
-                    width: 1,
-                    radius: 5,
-                    color: Color.Red
-                  })
+                  .borderRadius(5)
 
                 Stack({ alignContent: Alignment.End }) {
                   Text() {

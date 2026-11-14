@@ -1,0 +1,12 @@
+{
+  "name": "module_ai",
+  "version": "1.0.0",
+  "description": "AI 买菜助手",
+  "main": "Index.ets",
+  "author": "",
+  "license": "Apache-2.0",
+  "packageType": "InterfaceHar",
+  "dependencies": {
+    "module_base": "file:../module_base"
+  }
+}

@@ -21,6 +21,10 @@
       "value": "#2bb856"
     },
     {
+      "name": "ai_light_green",
+      "value": "#EAF8EE"
+    },
+    {
       "name": "txt_color",
       "value": "#333333"
     },

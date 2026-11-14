@@ -11,9 +11,10 @@
         "buildOption": {
           "strictMode": {
             "caseSensitiveCheck": true,
-            "useNormalizedOHMUrl": true
+            "useNormalizedOHMUrl": false
           }
-        }
+        },
+        "targetSdkVersion": "6.0.2(22)"
       }
     ],
     "buildModeSet": [
@@ -89,6 +90,18 @@
     {
       "name": "module_user",
       "srcPath": "./module_user",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "module_ai",
+      "srcPath": "./module_ai",
       "targets": [
         {
           "name": "default",

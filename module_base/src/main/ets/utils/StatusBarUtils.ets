@@ -17,6 +17,8 @@ export enum StatusBarContentColor {
  */
 export class StatusBarUtils {
   private static readonly TAG: string = 'StatusBarUtils';
+  /** 当前活跃页面标识，只有匹配才执行状态栏设置，防止旧页面回调污染 */
+  private static activePage: string = '';
 
   /**
    * 获取窗口实例
@@ -104,17 +106,34 @@ export class StatusBarUtils {
   }
 
   /**
+   * 标记当前活跃页面，后续带 pageTag 的状态栏设置只有匹配才执行
+   * @param pageTag 页面标识，如 'home', 'classify', 'cart' 等
+   */
+  static setActivePage(pageTag: string): void {
+    StatusBarUtils.activePage = pageTag;
+    console.info(`${StatusBarUtils.TAG}: setActivePage = ${pageTag}`);
+  }
+
+  /**
    * 设置状态栏内容颜色（包含背景色和文字颜色）
    * @param context UIAbilityContext
    * @param contentColor 内容颜色
+   * @param backgroundColor 状态栏背景色，默认透明（与项目原有设计一致，内容延伸到状态栏区域）
+   * @param pageTag 页面标识，传了则只有当前活跃页面才执行（防止旧页面回调污染）
    */
-  static async setStatusBarContentColor(context: common.UIAbilityContext, contentColor: StatusBarContentColor): Promise<void> {
+  static async setStatusBarContentColor(context: common.UIAbilityContext, contentColor: StatusBarContentColor, backgroundColor: string = '#00000000', pageTag: string = ''): Promise<void> {
+    // 有 pageTag 且不是当前活跃页面，直接忽略（防止旧页面回调污染）
+    if (pageTag !== '' && StatusBarUtils.activePage !== pageTag) {
+      console.info(`${StatusBarUtils.TAG}: ignore setStatusBarContentColor for inactive page: ${pageTag}`);
+      return;
+    }
+
     try {
       const windowClass = await StatusBarUtils.getWindow(context);
 
-      // 根据内容颜色设置状态栏属性
+      // 根据内容颜色设置状态栏属性（只设 isStatusBarLightIcon，不设 statusBarContentColor，避免冲突）
       const systemBarProperties: window.SystemBarProperties = {
-        statusBarColor: contentColor === StatusBarContentColor.WHITE ? '#000000' : '#FFFFFF',
+        statusBarColor: backgroundColor,
         isStatusBarLightIcon: contentColor === StatusBarContentColor.WHITE
       };
 

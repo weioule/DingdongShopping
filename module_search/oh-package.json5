@@ -7,6 +7,7 @@
   "packageType": "InterfaceHar",
   "dependencies": {
     "module_base": "file:../module_base",
-    "module_shopping_cart": "file:../module_shopping_cart"
+    "module_shopping_cart": "file:../module_shopping_cart",
+    "rxjs": "^7.8.1"
   }
 }

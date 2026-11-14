@@ -57,7 +57,9 @@ export struct ClassifyPage {
   }
 
   aboutToAppear(): void {
-    StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK);
+    // 状态栏：透明背景 + 深色图标（白色背景由页面自身白色背景实现）
+    StatusBarUtils.setActivePage('classify');
+    StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK, '#00000000', 'classify');
 
     this.customShow()
     emitter.on('10001', (eventData: emitter.GenericEventData<number>) => {

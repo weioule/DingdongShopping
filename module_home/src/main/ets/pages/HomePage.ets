@@ -42,6 +42,9 @@ export struct HomePage {
   private refreshConfigurator: PullToRefreshConfigurator = MyApp.Refresh.configurator()
 
   aboutToAppear(): void {
+    // 标记当前活跃页面，防止 Tab 切换时旧页面回调污染状态栏
+    StatusBarUtils.setActivePage('home');
+
     this.viewModel.rx_homeInfo.subscribe(data => {
       //刷新前清空数据
       this.dataSource.clear()
@@ -192,9 +195,9 @@ export struct HomePage {
     .height('100%')
     .onVisibleAreaChange([0.0, 1.0], (isVisible: boolean, _currentRatio: number) => {
       if (this.scrollOffset > 20) {
-        StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK)
+        StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK, '#00000000', 'home')
       } else {
-        StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.WHITE)
+        StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.WHITE, '#00000000', 'home')
       }
     })
   }
@@ -255,9 +258,9 @@ export struct HomePage {
 
         //动态更新状态栏内容颜色
         if (this.scrollOffset > 20) {
-          StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK)
+          StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK, '#00000000', 'home')
         } else {
-          StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.WHITE)
+          StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.WHITE, '#00000000', 'home')
         }
       })
       .onReachStart(() => {

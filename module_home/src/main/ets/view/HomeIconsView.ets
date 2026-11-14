@@ -30,26 +30,24 @@ export struct HomeIconsView {
                 .width(50)
                 .height(50)
                 .objectFit(ImageFit.Cover)
-                .border({
-                  width: 1,
-                  radius: 20,
-                  color: Color.Red
-                })
+                .borderRadius(20)
 
               Text(item.categoryName)
-                .padding(10)
-                .fontSize(14)
+                .fontSize(12)
+                .fontColor($r('[module_base].color.txt_color'))
+                .padding({ left: 5, right: 5 })
+                .margin({ top: 3 })
             }
-            .border({ radius: 10 })
-            .backgroundColor(Color.White)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
           }
         })
       }
-      .rowsGap(6)
+      .rowsGap(4)
       .id('icons')
       .height(170)
       .width('100%')
-      .columnsGap(6)
+      .columnsGap(4)
       .scrollBar(BarState.Off)
       .rowsTemplate('1fr 1fr')
       .edgeEffect(EdgeEffect.None)

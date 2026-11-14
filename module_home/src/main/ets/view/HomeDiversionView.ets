@@ -36,7 +36,7 @@ export struct HomeDiversionView {
         ForEach(this.diversion, (commodity: Commodity[], index) => {
           FlowItem() {
             RelativeContainer() {
-              Image(commodity[this.currentIndexArray[index]%commodity.length].commodityPic)
+              Image(commodity[this.currentIndexArray[index] % commodity.length].commodityPic)
                 .height('100%')
                 .borderRadius(10)
                 .objectFit(ImageFit.Cover)
@@ -47,21 +47,21 @@ export struct HomeDiversionView {
                   top: { anchor: '__container__', align: VerticalAlign.Top }
                 })
 
-              //discountTag下一层背景,与蒙层一致
+              //discountTag下一层背景,与下方蒙层同宽同渐变，顶部文字区与卡片连成一个整体
               Text()
                 .height(20)
-                .borderRadius({ topLeft: 10 })
-                .width((MyApp.Size.screenWidth - 30) / 2 / 2)
+                .borderRadius({ topLeft: 10, topRight: 10 })
+                .width((MyApp.Size.screenWidth - 30) / 2)
                 .linearGradient({
                   angle: 90,
-                  colors: this.gradientColors(commodity[this.currentIndexArray[index]%commodity.length].maskColor)
+                  colors: this.maskGradientColors(commodity[this.currentIndexArray[index] % commodity.length].maskColor)
                 })
                 .alignRules({
                   left: { anchor: '__container__', align: HorizontalAlign.Start },
                   top: { anchor: '__container__', align: VerticalAlign.Top }
                 })
 
-              Text(commodity[this.currentIndexArray[index]%commodity.length].discountTag)
+              Text(commodity[this.currentIndexArray[index] % commodity.length].discountTag)
                 .height(20)
                 .fontSize(14)
                 .id('discountTag')
@@ -90,14 +90,15 @@ export struct HomeDiversionView {
                   top: { anchor: 'discountTag', align: VerticalAlign.Bottom }
                 })
 
-              //蒙层
+              //蒙层：由左半幅扩为整幅。右半区只留一层淡同色，用来勾出卡片轮廓，
+              //又不会遮住右边的商品图。宽度变成整幅后四个角都要圆角，与卡片 borderRadius(10) 对齐。
               Text()
-                .borderRadius(10)
+                .borderRadius({ topLeft: 10, bottomLeft: 10, bottomRight: 10 })
                 .height('calc(100% - 20vp)')
-                .width((MyApp.Size.screenWidth - 30) / 2 / 2)
+                .width((MyApp.Size.screenWidth - 30) / 2)
                 .linearGradient({
                   angle: 90,
-                  colors: this.gradientColors(commodity[this.currentIndexArray[index]%commodity.length].maskColor)
+                  colors: this.maskGradientColors(commodity[this.currentIndexArray[index] % commodity.length].maskColor)
                 })
                 .alignRules({
                   left: { anchor: '__container__', align: HorizontalAlign.Start },
@@ -107,7 +108,7 @@ export struct HomeDiversionView {
               Swiper() {
                 ForEach(commodity, (item: Commodity, i: number) => {
                   Text() {
-                    Span(index == 0 ? '特价' : '第二件')
+                    Span('精选')
                       .fontSize(20)
                       .fontColor(Color.White)
 
@@ -135,7 +136,7 @@ export struct HomeDiversionView {
               .interval(3000)
               .vertical(true)
               .indicator(false)
-              .background('#feebb0')
+              // .background('#feebb0')
               .margin({ left: 5, top: 10 })
               .borderRadius({ topLeft: 10 })
               .disableSwipe(true) //禁止手动滑动
@@ -148,14 +149,14 @@ export struct HomeDiversionView {
                 top: { anchor: 'discountTag', align: VerticalAlign.Bottom }
               })
 
-              Text(commodity[this.currentIndexArray[index]%commodity.length].commoditySubName)
+              Text(commodity[this.currentIndexArray[index] % commodity.length].commoditySubName)
                 .fontSize(12)
                 .id('commoditySubName')
                 .fontColor(Color.White)
                 .margin({ left: 5, top: 8 })
                 .fontWeight(FontWeight.Bold)
                 .backgroundColor('#55' +
-                commodity[this.currentIndexArray[index]%commodity.length].maskColor.substring(1))
+                  commodity[this.currentIndexArray[index] % commodity.length].maskColor.substring(1))
                 .padding({
                   left: 5,
                   top: 2,
@@ -173,14 +174,14 @@ export struct HomeDiversionView {
                 .height(22)
                 .padding(4)
                 .borderRadius(50)
-                .backgroundColor(commodity[this.currentIndexArray[index]%commodity.length].maskColor)
+                .backgroundColor(commodity[this.currentIndexArray[index] % commodity.length].maskColor)
                 .alignRules({
                   left: { anchor: 'commoditySubName', align: HorizontalAlign.End },
                   top: { anchor: 'commoditySubName', align: VerticalAlign.Top },
                   bottom: { anchor: 'commoditySubName', align: VerticalAlign.Bottom }
                 })
 
-              Text(commodity[this.currentIndexArray[index]%commodity.length].commodityName)
+              Text(commodity[this.currentIndexArray[index] % commodity.length].commodityName)
                 .padding(3)
                 .fontSize(10)
                 .borderRadius(10)
@@ -197,7 +198,7 @@ export struct HomeDiversionView {
             .borderRadius(10)
             .width((MyApp.Size.screenWidth - 30) / 2)
             .onClick(() => {
-              ToastUtil.show(commodity[this.currentIndexArray[index]%commodity.length].commodityName)
+              ToastUtil.show(commodity[this.currentIndexArray[index] % commodity.length].commodityName)
             })
           }
 
@@ -219,8 +220,8 @@ export struct HomeDiversionView {
     }
     .padding(10)
     .backgroundColor(Color.White)
-    .height(Math.ceil((this.diversion?.length ?? 0) / 2) * 100+
-    10 * (Math.ceil((this.diversion?.length ?? 0) / 2)+1)) //指定精确高度，因外部容器是RelativeContainer，避免渲染时因计算误差出现缝隙
+    .height(Math.ceil((this.diversion?.length ?? 0) / 2) * 100 +
+      10 * (Math.ceil((this.diversion?.length ?? 0) / 2) + 1)) //指定精确高度，因外部容器是RelativeContainer，避免渲染时因计算误差出现缝隙
   }
 
   /**
@@ -277,14 +278,18 @@ export struct HomeDiversionView {
     })
   }
 
-  // 计算渐变颜色数组
-  private gradientColors(color: string): Array<[ResourceColor, number]> {
+  // 蒙层渐变：蒙层覆盖整幅卡片宽度，把原半幅渐变的 4 个色标位置整体压进左半区 [0, 0.5]，
+  // 左半观感与原设计一致；右半区补一段 20% → 10% 的同色淡渐变，用来显现卡片轮廓又不遮住商品。
+  // 顶部 discountTag 下层背景与下方蒙层共用本方法，保证两片渐变水平分布一致、接缝不可见。
+  // 浓淡只调 #33 / #1A 这两个 alpha 字节。
+  private maskGradientColors(color: string): Array<[ResourceColor, number]> {
     color = color.substring(1) // 去掉#号
     return [
-      [`#${color}`, 0.1],
-      [`#99${color}`, 0.5],
-      [`#55${color}`, 0.9],
-      [`#00${color}`, 1.0]
+      [`#${color}`, 0.05],
+      [`#99${color}`, 0.25],
+      [`#55${color}`, 0.45],
+      [`#33${color}`, 0.5],
+      [`#1A${color}`, 1.0]
     ]
   }
 }

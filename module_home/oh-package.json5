@@ -9,6 +9,7 @@
   "dependencies": {
     "module_base": "file:../module_base",
     "module_search": "file:../module_search",
-    "module_classify": "file:../module_classify"
+    "module_classify": "file:../module_classify",
+    "rxjs": "^7.8.1"
   }
 }

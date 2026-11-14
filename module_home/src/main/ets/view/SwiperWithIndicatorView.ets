@@ -23,7 +23,9 @@ export struct SwiperWithIndicatorView {
       .loop(true)
       .autoPlay(true)
       .interval(3000)
-      .background(Color.Yellow)
+      // 与商品卡一致的卡片样式：白底 + 10vp 圆角，图片白边融入卡片
+      .backgroundColor(Color.White)
+      .borderRadius(10)
       .width((MyApp.Size.screenWidth - 30) / 2)
       .indicator(new DotIndicator()
         .itemWidth(5)

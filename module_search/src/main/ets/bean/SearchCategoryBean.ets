@@ -5,5 +5,5 @@
 export class SearchCategoryBean {
   classifyId: string = '' //品类id
   classifyName: string = '' //品类名称
-  picUrl: Resource = $r("app.media.img_product1") //品类icon
+  picUrl: Resource = $r("[module_base].media.img_product1") //品类icon
 }

@@ -12,5 +12,5 @@ export class LeaderboardDetailBean {
   type: number = 0 //0=商品  1=热搜
   price: number = 0
   specifications: string = ''
-  picUrl: Resource = $r("app.media.img_product1")
+  picUrl: Resource = $r("[module_base].media.img_product1")
 }

@@ -1,134 +1,92 @@
 import { Classify, Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
+import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
+import { CategorySeedItem, SubCategorySeedItem, getFirstCategorySeeds, getSubCategorySeeds, getCategoryPicture } from 'module_base/src/main/ets/common/CategorySeed';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
-
-// 创建一个简单的内存缓存
-const cache: Map<string, number> = new Map;
 
 /**
  * @author weioule
  * @date 2025-02-01
+ *
+ * 分类数据全部来自 CategorySeed + CommodityRepository，
+ * 与首页、搜索、AI 买菜共用同一份固定商品仓库，保证跨页面商品 ID 一致。
  */
 export class ClassifyModel {
+  /** 一级分类列表，20 个分类按 CategorySeed 定义顺序返回 */
   getFirstClassify(): Promise<Classify[]> {
     return new Promise((resolve, reject) => {
-      let list: Classify[] = []
-      for (let i = 0; i < 20; i++) {
-        let fc = new Classify()
-        fc.classifyName = '水果蔬菜' + i % 10
-        fc.classifyId = '' + i
-        if (i % 4 == 0) {
-          fc.classifyPic = $r("app.media.img_product1")
-        } else if (i % 4 == 1) {
-          fc.classifyPic = $r("app.media.img_product2")
-        } else if (i % 4 == 2) {
-          fc.classifyPic = $r("app.media.img_product3")
-        } else {
-          fc.classifyPic = $r("app.media.img_product4")
-        }
-        list.push(fc)
+      let seeds: CategorySeedItem[] = getFirstCategorySeeds();
+      let list: Classify[] = [];
+      for (let i = 0; i < seeds.length; i++) {
+        let fc = new Classify();
+        fc.classifyId = seeds[i].id;
+        fc.classifyName = seeds[i].name;
+        fc.classifyPic = getCategoryPicture(seeds[i].id);
+        list.push(fc);
       }
-      resolve(list)
-    })
+      resolve(list);
+    });
   }
 
+  /** 搜索热词（真实商品相关） */
   getPopularSearches(): Promise<PopularSearchesBean[]> {
     return new Promise((resolve, reject) => {
-      let list: PopularSearchesBean[] = []
-      let bean = new PopularSearchesBean()
-      bean.name = '芒果三明治，大块水仙芒'
-      bean.picUrl = $r('[module_base].media.ic_hot01')
-      list.push(bean)
-
-      let bean2 = new PopularSearchesBean()
-      bean2.name = '西瓜'
-      list.push(bean2)
-
-      let bean3 = new PopularSearchesBean()
-      bean3.name = '草莓'
-      list.push(bean3)
-
-      let bean4 = new PopularSearchesBean()
-      bean4.name = '三文鱼厚切，软糯鲜甜'
-      bean4.picUrl = $r('[module_base].media.ic_hot02')
-      list.push(bean4)
-
-      let bean5 = new PopularSearchesBean()
-      bean5.name = '小番茄'
-      list.push(bean5)
-
-      let bean6 = new PopularSearchesBean()
-      bean6.name = '免蒸煮青团粉，软糯香甜'
-      bean6.picUrl = $r('[module_base].media.ic_hot03')
-      list.push(bean6)
-
-      resolve(list)
-    })
+      let repo = CommodityRepository.getAll();
+      let list: PopularSearchesBean[] = [];
+      let hotNames: string[] = ['西瓜', '草莓', '三文鱼', '小番茄', '芒果', '蓝莓'];
+      for (let i = 0; i < hotNames.length; i++) {
+        let bean = new PopularSearchesBean();
+        bean.name = hotNames[i];
+        // 尝试从仓库找匹配商品作为图
+        for (let j = 0; j < repo.length; j++) {
+          if (repo[j].commodityName.indexOf(hotNames[i]) >= 0) {
+            bean.picUrl = repo[j].commodityPic;
+            break;
+          }
+        }
+        list.push(bean);
+      }
+      resolve(list);
+    });
   }
 
+  /**
+   * 二级分类 + 商品列表。
+   * 每个 SubCategorySeedItem 转成一个 Classify，commodityList 来自 CommodityRepository.getBySeedIds()。
+   */
   getSecondClassify(firstClassifyId: string): Promise<Classify[] | string> {
     return new Promise((resolve, reject) => {
-      const cachedTimestamp = cache.get(firstClassifyId)
-      let t = Date.now()
-      if (cachedTimestamp && t - cachedTimestamp < 300000) {
-        //缓存在时间内就不请求
-        resolve('useCache')
-      } else {
-        let list: Classify[] = []
-        for (let i = 0; i < 15; i++) {
-          let sc = new Classify()
-          sc.classifyName = '二级分类' + i
-          sc.classifyId = '' + i
-
-          let cList: Commodity[] = []
-          for (let j = 0; j < 15; j++) {
-            let c = new Commodity()
-            c.price = 88
-            c.oldPrice = 100
-            c.commodityName = '商品名称 500g' + j
-            c.commoditySubName = '非常好吃，值得推荐'
-            if (j % 4 == 0) {
-              c.commodityPic = $r("app.media.img_product1")
-            } else if (j % 4 == 1) {
-              c.commodityPic = $r("app.media.img_product2")
-            } else if (j % 4 == 2) {
-              c.commodityPic = $r("app.media.img_product3")
-            } else {
-              c.commodityPic = $r("app.media.img_product4")
-            }
-            cList.push(c)
-          }
-
-          sc.commodityList = cList
-          list.push(sc)
-        }
-
-        cache.set(firstClassifyId, Date.now())
-        resolve(list)
+      let subSeeds: SubCategorySeedItem[] = getSubCategorySeeds(firstClassifyId);
+      let list: Classify[] = [];
+      for (let i = 0; i < subSeeds.length; i++) {
+        let sc = new Classify();
+        sc.classifyId = subSeeds[i].id;
+        sc.classifyName = subSeeds[i].name;
+        sc.classifyPic = getCategoryPicture(subSeeds[i].parentId);
+        sc.commodityList = CommodityRepository.getBySeedIds(subSeeds[i].commodityIds);
+        list.push(sc);
       }
-    })
+      resolve(list);
+    });
   }
 
-  //按销量排序
+  // 按销量排序
   sortBySalesVolume(classify: Classify): Classify {
-    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c1.salesVolume - c2.salesVolume)
+    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c1.salesVolume - c2.salesVolume);
     classify.sort = 1;
     return classify;
   }
 
-  //按价格，升序
+  // 按价格，升序
   sortByPriceUp(classify: Classify): Classify {
-    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c1.price - c2.price)
+    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c1.price - c2.price);
     classify.sort = 2;
     return classify;
   }
 
-  //按价格，降序
+  // 按价格，降序
   sortByPriceDown(classify: Classify): Classify {
-    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c2.price - c1.price)
+    classify.commodityList.sort((c1: Commodity, c2: Commodity) => c2.price - c1.price);
     classify.sort = 3;
     return classify;
   }
 }
-
-
-

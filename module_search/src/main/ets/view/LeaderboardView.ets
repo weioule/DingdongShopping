@@ -114,8 +114,7 @@ export struct LeaderboardView {
                       Blank()
 
                       AddCartButtonView({
-                        commodityId: commodity.commodityId,
-                        minBuyQuantity: commodity.minBuyQuantity
+                        commodity: commodity
                       })
                         .visibility(commodity.hasStock ? Visibility.Visible : Visibility.Hidden)
                     }
@@ -172,7 +171,7 @@ export struct LeaderboardView {
             })
           }
 
-        }, (commodity: Commodity) => JSON.stringify(commodity))
+        }, (commodity: Commodity) => commodity.commodityId)
       }
       .padding(10)
       .layoutWeight(1)

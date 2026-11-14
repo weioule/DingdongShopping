@@ -1,0 +1,35 @@
+{
+	"app": {
+		"bundleName": "com.weioule.hmos",
+		"vendor": "example",
+		"versionCode": 1000000,
+		"versionName": "1.0.1",
+		"icon": "$media:app_icon",
+		"label": "$string:app_name",
+		"apiReleaseType": "Release",
+		"compileSdkVersion": "6.0.2.130",
+		"targetAPIVersion": 60002022,
+		"minAPIVersion": 50003015,
+		"compileSdkType": "HarmonyOS",
+		"targetMinorAPIVersion": 0,
+		"targetPatchAPIVersion": 0,
+		"appEnvironments": [],
+		"bundleType": "app",
+		"buildMode": "debug",
+		"debug": true
+	},
+	"module": {
+		"name": "module_ai",
+		"type": "shared",
+		"description": "$string:shared_desc",
+		"deviceTypes": [
+			"phone",
+			"tablet",
+			"2in1"
+		],
+		"deliveryWithInstall": true,
+		"pages": "$profile:main_pages",
+		"packageName": "module_ai",
+		"installationFree": false
+	}
+}

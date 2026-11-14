@@ -10,3 +10,10 @@
 /.clang-tidy
 **/.test
 /.appanalyzer
+/.codegenie/.trae/
+**/.DS_Store
+# 嵌套 git 仓库残留
+.codegenie/
+**/.codegenie/
+**/oh_modules/
+.trae/

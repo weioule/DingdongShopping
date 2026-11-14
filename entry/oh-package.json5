@@ -11,7 +11,8 @@
     "module_user": "file:../module_user",
     "module_search": "file:../module_search",
     "module_classify": "file:../module_classify",
-    "module_shopping_cart": "file:../module_shopping_cart"
+    "module_shopping_cart": "file:../module_shopping_cart",
+    "module_ai": "file:../module_ai"
   }
 }
 

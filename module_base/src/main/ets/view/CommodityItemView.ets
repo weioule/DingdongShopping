@@ -73,7 +73,7 @@ export struct CommodityItemView {
           price: this.commodity.price,
           oldPrice: this.commodity.oldPrice,
         })
-        AddCartButtonView({ commodityId: this.commodity.commodityId })
+        AddCartButtonView({ commodity: this.commodity })
           .visibility(this.commodity.hasStock ? Visibility.Visible : Visibility.Hidden) //购物车按钮
       }.padding({ left: 10, top: 10, right: 10 }).width((MyApp.Size.screenWidth - 30) / 2)
     }

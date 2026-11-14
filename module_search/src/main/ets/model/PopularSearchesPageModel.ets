@@ -3,6 +3,7 @@ import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearch
 import { AssociativeWordsBean } from '../bean/AssociativeWordsBean';
 import { LeaderboardBean } from '../bean/LeaderboardBean';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
+import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
 
 /**
  * @author weioule
@@ -121,34 +122,30 @@ export class PopularSearchesPageModel {
         bean.name =
           i == 0 ? '咚咚热搜' : 1 == i ? '6月时令水果榜' : 2 == i ? '附近人都在买' : '6月时令蔬菜榜'
 
+        let source: Commodity[] = i == 1 ? CommodityRepository.getByCategoryId('fruit') :
+          i == 3 ? CommodityRepository.getByCategoryId('vegetable') : CommodityRepository.getAll();
         let detailList: Commodity[] = []
-        for (let j = Math.floor(Math.random() * 5) + 6; j >= 0; j--) {
-          let bean = new Commodity()
+        for (let j = 0; j < source.length && j < 10; j++) {
+          let commodity = source[j]
           if (i == 0) {
-            bean.itemType = 6
-            bean.commodityName = '咚咚热搜' + j
-            bean.heat = 30000 + j * 10000 + j * 1000 + j * 100
-            bean.hasStock = false
+            let hotCommodity = new Commodity(6)
+            hotCommodity.commodityId = commodity.commodityId
+            hotCommodity.commodityName = commodity.commodityName
+            hotCommodity.commoditySubName = commodity.commoditySubName
+            hotCommodity.commoditySpec = commodity.commoditySpec
+            hotCommodity.commodityUnit = commodity.commodityUnit
+            hotCommodity.commodityPic = commodity.commodityPic
+            hotCommodity.price = commodity.price
+            hotCommodity.oldPrice = commodity.oldPrice
+            hotCommodity.hasStock = commodity.hasStock
+            hotCommodity.minBuyQuantity = commodity.minBuyQuantity
+            hotCommodity.discountTag = commodity.discountTag
+            hotCommodity.salesVolume = commodity.salesVolume
+            hotCommodity.heat = 140000 - j * 11100
+            detailList.push(hotCommodity)
           } else {
-            bean.itemType = 0
-            bean.hasStock = true
-            bean.commodityName = '时令时蔬时' + j
-            bean.price = j * 10 + j + j * 0.1
-            bean.commodityUnit = j % 2 == 0 ? '份' : '盒'
-            bean.commoditySpec = '约' + j * 100 + 'g'
+            detailList.push(commodity)
           }
-
-          if (i % 4 == 0) {
-            bean.commodityPic = $r("app.media.img_product1")
-          } else if (i % 4 == 1) {
-            bean.commodityPic = $r("app.media.img_product2")
-          } else if (i % 4 == 2) {
-            bean.commodityPic = $r("app.media.img_product3")
-          } else {
-            bean.commodityPic = $r("app.media.img_product4")
-          }
-
-          detailList.push(bean)
         }
         bean.list = detailList
         list.push(bean)

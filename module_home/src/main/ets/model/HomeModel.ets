@@ -1,10 +1,11 @@
 import { ResultParams } from '../pages/HomePage';
 import { HomeInfoBean } from '../bean/HomeInfoBean';
 import { Observable } from 'rxjs/internal/Observable';
-import { systemDateTime } from '@kit.BasicServicesKit';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import { CategoryBean } from 'module_base/src/main/ets/bean/CategoryBean';
+import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
+import { CategorySeedItem, getCategoryPicture, getFirstCategorySeeds } from 'module_base/src/main/ets/common/CategorySeed';
 
 /**
  * @author weioule
@@ -33,31 +34,32 @@ export class HomeModel {
   refresh(): Promise<string> {
     return new Promise((resolve, reject) => {
       let categoryList: CategoryBean[] = this.getCategoryList()
-      let commodityList = this.getCommodityList()
+      let all: Commodity[] = CommodityRepository.getAll()
 
       resolve('')
 
       this.homeInfo({
         address: '上海市人民广场',
         msgCount: 88,
-        banners: categoryList,
-        icons: categoryList,
+        banners: categoryList.slice(0, 4), //顶部 Banner 只展示前 4 个分类
+        icons: this.toColumnFirstOrder(categoryList, 2),
         diversion: this.getDiversionBeanList(),
-        snapped: commodityList,
-        commodityList: commodityList
+        snapped: this.getSnappedList(all),
+        commodityList: this.getCommodityPage(1, all)
       })
     })
   }
 
   loadMore(pageNo: number): Promise<string> {
     return new Promise((resolve, reject) => {
+      let all: Commodity[] = CommodityRepository.getAll()
 
       resolve('')
 
       this.commodityList({
-        list: this.getCommodityList(),
+        list: this.getCommodityPage(pageNo, all),
         currentPage: pageNo,
-        hasNextPage: pageNo < 3
+        hasNextPage: pageNo * this.pageSize < all.length
       })
     })
   }
@@ -96,88 +98,100 @@ export class HomeModel {
     })
   }
 
-  private getCommodityList() {
-    let list: Commodity[] = []
-    for (let i = 0; i < this.pageSize; i++) {
-      let c = new Commodity()
-      if (i == 0) {
-        c.itemType = 8
-        let banners: Commodity[] = [...this.getDiversionBeanList()[0], ...this.getDiversionBeanList()[1]]
-        c.commodityList = banners
-      }
-
-      c.commodityId = i + ' ' + systemDateTime.getTime()
-      c.price = 88
-      c.oldPrice = 100
-      c.commodityName = '查询商品 500g ' + i
-      c.commoditySubName = '非常新鲜，值得推荐'
-      if (i % 4 == 0) {
-        c.discountTag = i + '.5折'
-        c.commodityPic = $r("app.media.img_product1")
-      } else if (i % 4 == 1) {
-        c.commodityPic = $r("app.media.img_product2")
-      } else if (i % 4 == 2) {
-        c.commodityPic = $r("app.media.img_product3")
-      } else {
-        c.commodityPic = $r("app.media.img_product4")
-      }
-
-      list.push(c)
+  /** 按页取商品：第一页顶部插入营销 Banner 卡片，其余全部来自商品仓库 */
+  private getCommodityPage(pageNo: number, all: Commodity[]): Commodity[] {
+    let start = (pageNo - 1) * this.pageSize
+    let end = Math.min(start + this.pageSize, all.length)
+    let list: Commodity[] = all.slice(start, end)
+    if (pageNo === 1) {
+      let banner = new Commodity(8)
+      let diversion = this.getDiversionBeanList()
+      banner.commodityList = [...diversion[0], ...diversion[1]]
+      list.unshift(banner)
     }
     return list
   }
 
+  /** 今日疯抢优先取带折扣标签的商品，不足 8 个时用其余商品补齐 */
+  private getSnappedList(all: Commodity[]): Commodity[] {
+    let result: Commodity[] = []
+    for (let i = 0; i < all.length && result.length < 8; i++) {
+      if (all[i].discountTag.length > 0) {
+        result.push(all[i])
+      }
+    }
+    for (let i = 0; i < all.length && result.length < 8; i++) {
+      if (result.indexOf(all[i]) < 0) {
+        result.push(all[i])
+      }
+    }
+    return result
+  }
+
+  /**
+   * 横向滚动 Grid（只设 rowsTemplate）按列优先填充，这里预先把数组重排成列优先顺序，
+   * 让界面上第一行仍按「蔬菜、肉禽蛋、水产…」连续展示。
+   */
+  private toColumnFirstOrder(list: CategoryBean[], rows: number): CategoryBean[] {
+    let result: CategoryBean[] = []
+    let cols = Math.ceil(list.length / rows)
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        let idx = r * cols + c
+        if (idx < list.length) {
+          result.push(list[idx])
+        }
+      }
+    }
+    return result
+  }
+
   private getCategoryList() {
     let categoryList: CategoryBean[] = [];
-    for (let i = 0; i < 15; i++) {
+    let seeds: CategorySeedItem[] = getFirstCategorySeeds()
+    for (let i = 0; i < seeds.length; i++) {
       let bean = new CategoryBean();
-      bean.categoryId = i.toString();
-      bean.categoryName = '品类' + i;
-      if (i % 4 == 0) {
-        bean.picUrl = $r("app.media.img_product1");
-      } else if (i % 4 == 1) {
-        bean.picUrl = $r("app.media.img_product2");
-      } else if (i % 4 == 2) {
-        bean.picUrl = $r("app.media.img_product3");
-      } else {
-        bean.picUrl = $r("app.media.img_product4");
-      }
+      bean.categoryId = seeds[i].id;
+      bean.categoryName = seeds[i].name;
+      bean.picUrl = getCategoryPicture(seeds[i].id);
       categoryList.push(bean);
     }
     return categoryList;
   }
 
   private getDiversionBeanList(): Commodity[][] {
-    // 直接初始化二维数组
+    let products = CommodityRepository.getBySeedIds(['winter_melon', 'shrimp', 'cherry_tomato', 'orange'])
     return [
       [
-        this.createCommodity('去根冬笋 约500g', '野生挖采', '相聚好时光', 22.9, 'app.media.img_diversion1', '#fc741f'),
-        this.createCommodity('深海皮皮虾 450g', '膏满肉肥', '相聚好时光', 39.9, 'app.media.img_diversion4', '#fc741f'),
+        this.createMarketingCommodity(products[0], '清淡爽口', '相聚好时光', '#fc741f'),
+        this.createMarketingCommodity(products[1], '虾肉弹嫩', '相聚好时光', '#fc741f')
       ],
       [
-        this.createCommodity('红颜草莓 300g', '脆硬香甜', '厘想冬日莓好陪伴', 19.9, 'app.media.img_diversion2',
-          '#dd312e'),
-        this.createCommodity('砂糖橘 250g', '甜蜜爆汁', '厘想冬日莓好陪伴', 9.9, 'app.media.img_diversion3', '#dd312e'),
+        this.createMarketingCommodity(products[2], '皮薄多汁', '精选鲜果', '#dd312e'),
+        this.createMarketingCommodity(products[3], '甜蜜爆汁', '精选鲜果', '#dd312e')
       ]
     ]
   }
 
-  // 创建商品对象的辅助方法
-  private createCommodity(
-    name: string,
+  private createMarketingCommodity(
+    source: Commodity,
     subName: string,
     tag: string,
-    price: number,
-    picResource: string,
     maskColor: string
   ): Commodity {
     let commodity = new Commodity()
-    commodity.commodityId = systemDateTime.getTime().toString()
-    commodity.commodityName = name
+    commodity.commodityId = source.commodityId
+    commodity.commodityName = source.commodityName
     commodity.commoditySubName = subName
+    commodity.price = source.price
+    commodity.oldPrice = source.oldPrice
+    commodity.commoditySpec = source.commoditySpec
+    commodity.commodityUnit = source.commodityUnit
+    commodity.minBuyQuantity = source.minBuyQuantity
+    commodity.hasStock = source.hasStock
     commodity.discountTag = tag
-    commodity.price = price
-    commodity.commodityPic = $r(picResource)
+    commodity.salesVolume = source.salesVolume
+    commodity.commodityPic = source.commodityPic
     commodity.maskColor = maskColor
     return commodity
   }
