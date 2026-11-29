@@ -40,6 +40,7 @@ export struct HomePage {
   @State sections: WaterFlowSections = new WaterFlowSections()
   @State dataSource: BaseDataSource<Commodity> = new BaseDataSource<Commodity>()
   private refreshConfigurator: PullToRefreshConfigurator = MyApp.Refresh.configurator()
+    .setRefreshTopInset(MyApp.Size.statusBar)
 
   aboutToAppear(): void {
     // 标记当前活跃页面，防止 Tab 切换时旧页面回调污染状态栏
@@ -266,6 +267,13 @@ export struct HomePage {
       .onReachStart(() => {
         //滑动到顶部了 可以刷新
         this.refreshConfigurator.setHasRefresh(true)
+      })
+      .onReachEnd(() => {
+        // 到底自动加载下一页（无限滑动感知），保留 PullToRefresh.onLoadMore 作为手动兜底
+        if (this.hasNextPage === true) {
+          this.pageNo++
+          this.viewModel.loadMore(this.pageNo).then(() => {})
+        }
       })
 
       //吸顶效果悬浮组件

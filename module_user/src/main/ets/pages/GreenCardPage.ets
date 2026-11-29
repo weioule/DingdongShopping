@@ -1,10 +1,17 @@
 import { router } from '@kit.ArkUI';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
+import { getStorageShortTag } from 'module_base/src/main/ets/common/CommodityInfoSeed';
 import { MyApp } from 'module_base/src/main/ets/common/Application';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
+import { MoneyUtils } from 'module_base/src/main/ets/utils/MoneyUtils';
 import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/utils/StatusBarUtils';
 import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
+import { CartEntryView } from 'module_base/src/main/ets/view/CartEntryView';
+import { AddCartButtonView } from 'module_base/src/main/ets/view/AddCartButtonView';
+import { FlyToCartOverlay } from 'module_base/src/main/ets/view/FlyToCartOverlay';
+import { SkuSelectOverlay } from 'module_base/src/main/ets/view/SkuSelectOverlay';
+import { LiveFreshSheetOverlay } from 'module_base/src/main/ets/view/LiveFreshSheetOverlay';
 import { UserMockData } from '../bean/UserMockData';
-import { CartEntryView } from '../view/CartEntryView';
 
 class GreenCardBenefit {
   title: string = '';
@@ -54,13 +61,9 @@ class GreenCardTab {
   }
 }
 
-function getFirstThreeCommodities(): Commodity[] {
-  let source = UserMockData.getRecommendCommodities();
-  let result: Commodity[] = [];
-  for (let i = 0; i < source.length && i < 3; i++) {
-    result.push(source[i]);
-  }
-  return result;
+function getMemberDayCommodities(): Commodity[] {
+  // 会员日爆品列表：推荐全部商品，横向滑动浏览，数量充足
+  return UserMockData.getRecommendCommodities();
 }
 
 @Entry
@@ -74,8 +77,10 @@ export struct GreenCardPage {
   @State selectedPayment: number = 0;
   @State agreementChecked: boolean = false;
   @State selectedTab: number = 0;
+  /** 从购物车 banner 进入时携带的「本单最多省 ¥x」提示文案，空串表示不展示 */
+  @State savingHint: string = '';
   private scroller: Scroller = new Scroller();
-  private commodities: Commodity[] = getFirstThreeCommodities();
+  private commodities: Commodity[] = getMemberDayCommodities();
   private benefits: GreenCardBenefit[] = [
     new GreenCardBenefit('绿卡会员日', $r('sys.symbol.crown')),
     new GreenCardBenefit('免费领菜', $r('sys.symbol.leaf'), '待领'),
@@ -104,6 +109,18 @@ export struct GreenCardPage {
   ];
 
   aboutToAppear(): void {
+    // 读取路由参数：从购物车 banner 进入时会指定默认套餐并携带「本单省 ¥x」提示
+    const params = router.getParams() as Record<string, Object> | undefined;
+    if (params !== undefined) {
+      const preferredPlan = params['preferredPlanIndex'];
+      if (typeof preferredPlan === 'number' && preferredPlan >= 0 && preferredPlan < this.plans.length) {
+        this.selectedPlan = preferredPlan as number;
+      }
+      const savingHint = params['savingHint'];
+      if (typeof savingHint === 'string' && (savingHint as string).length > 0) {
+        this.savingHint = savingHint as string;
+      }
+    }
     this.updateStatusBar();
   }
 
@@ -126,24 +143,34 @@ export struct GreenCardPage {
   }
 
   build() {
-    Column() {
-      this.PageHeader()
+    Stack() {
+      Column() {
+        this.PageHeader()
 
-      Scroll(this.scroller) {
-        Column() {
-          this.MemberOverview()
-          this.MemberDayContent()
+        Scroll(this.scroller) {
+          Column() {
+            this.MemberOverview()
+            this.MemberDayContent()
+          }
+          .width('100%')
         }
         .width('100%')
+        .layoutWeight(1)
+        .align(Alignment.Top)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .backgroundColor($r('[module_base].color.bg_color'))
+
+        this.FixedBottomArea()
       }
       .width('100%')
-      .layoutWeight(1)
-      .align(Alignment.Top)
-      .scrollBar(BarState.Off)
-      .edgeEffect(EdgeEffect.Spring)
+      .height('100%')
       .backgroundColor($r('[module_base].color.bg_color'))
 
-      this.FixedBottomArea()
+      // 加购抛物线飞入动画 + 规格/活鲜弹层（叠在最上层，不占布局空间；终点为右上角购物车，按 pageKey 隔离）
+      FlyToCartOverlay({ pageKey: 'green_card' })
+      SkuSelectOverlay()
+      LiveFreshSheetOverlay()
     }
     .width('100%')
     .height('100%')
@@ -169,16 +196,21 @@ export struct GreenCardPage {
 
           Blank()
 
-          CartEntryView({ iconColor: '#F4E8B5' })
+          CartEntryView({ iconColor: '#F4E8B5', pageKey: 'green_card' })
 
-          Text('•••')
-            .width(38)
-            .height(44)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(GreenCardPage.LIGHT_GOLD)
-            .textAlign(TextAlign.Center)
-            .onClick(() => ToastUtil.show('更多功能为本地演示功能'))
+          // 竖向三个小圆点（点较小，避免视觉过大）
+          Column({ space: 4 }) {
+            Circle({ width: 4, height: 4 })
+              .fill(GreenCardPage.LIGHT_GOLD)
+            Circle({ width: 4, height: 4 })
+              .fill(GreenCardPage.LIGHT_GOLD)
+            Circle({ width: 4, height: 4 })
+              .fill(GreenCardPage.LIGHT_GOLD)
+          }
+          .width(30)
+          .height(44)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => ToastUtil.show('更多功能为本地演示功能'))
         }
         .width('100%')
         .height(48)
@@ -229,7 +261,12 @@ export struct GreenCardPage {
         .onClick(() => ToastUtil.show('优惠明细为本地演示功能'))
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 5, bottom: 12 })
+      .padding({
+        left: 14,
+        right: 14,
+        top: 5,
+        bottom: 12
+      })
 
       Stack({ alignContent: Alignment.End }) {
         SymbolGlyph($r('sys.symbol.crown'))
@@ -240,7 +277,7 @@ export struct GreenCardPage {
 
         Column() {
           Row() {
-            Text('叮咚_jexQFqr8C5KwJ')
+            Text('垚鑫先生')
               .fontSize(17)
               .fontWeight(FontWeight.Medium)
               .fontColor('#F5F4DC')
@@ -252,10 +289,15 @@ export struct GreenCardPage {
               .margin({ left: 6 })
           }
 
-          Text('绿卡会员已到期 ›')
-            .fontSize(13)
-            .fontColor('#D4E6D5')
-            .margin({ top: 4 })
+          Row({ space: 2 }) {
+            Text('绿卡会员已到期')
+              .fontSize(13)
+              .fontColor('#D4E6D5')
+            Image($r('app.media.ic_arrow_right_green'))
+              .width(13)
+              .height(13)
+          }
+          .margin({ top: 4 })
 
           Row() {
             Column() {
@@ -264,7 +306,12 @@ export struct GreenCardPage {
                 .fontColor(Color.White)
                 .backgroundColor('#F04F5C')
                 .borderRadius(4)
-                .padding({ left: 7, right: 7, top: 3, bottom: 3 })
+                .padding({
+                  left: 7,
+                  right: 7,
+                  top: 3,
+                  bottom: 3
+                })
 
               Text('立即开通')
                 .fontSize(14)
@@ -273,7 +320,12 @@ export struct GreenCardPage {
                 .textAlign(TextAlign.Center)
                 .backgroundColor(GreenCardPage.LIGHT_GOLD)
                 .borderRadius(18)
-                .padding({ left: 18, right: 18, top: 7, bottom: 7 })
+                .padding({
+                  left: 18,
+                  right: 18,
+                  top: 7,
+                  bottom: 7
+                })
                 .margin({ top: 7 })
                 .onClick(() => {
                   this.selectedPlan = 0;
@@ -307,7 +359,12 @@ export struct GreenCardPage {
         .width('100%')
         .height('100%')
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: 16, right: 16, top: 15, bottom: 13 })
+        .padding({
+          left: 16,
+          right: 16,
+          top: 15,
+          bottom: 13
+        })
       }
       .width('auto')
       .height(148)
@@ -353,7 +410,12 @@ export struct GreenCardPage {
             .fontColor(Color.White)
             .backgroundColor('#E94C58')
             .borderRadius(9)
-            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+            .padding({
+              left: 5,
+              right: 5,
+              top: 2,
+              bottom: 2
+            })
         }
       }
       .width(58)
@@ -401,7 +463,7 @@ export struct GreenCardPage {
         .backgroundColor('#1B6149')
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 15 })
+      .padding({ left: 14, right: 14, top: 10 })
 
       Column() {
         Row() {
@@ -439,33 +501,145 @@ export struct GreenCardPage {
         .width('100%')
         .alignItems(VerticalAlign.Center)
 
-        Row() {
-          ForEach(this.commodities, (item: Commodity, index: number) => {
-            Stack({ alignContent: Alignment.TopEnd }) {
-              Image(item.commodityPic)
-                .width('100%')
-                .height(112)
-                .objectFit(ImageFit.Contain)
-                .borderRadius(8)
+        // 横向滚动商品区：完整商品卡片（图片+名称+规格+价格+加车按钮），点击卡片跳转商品详情页
+        Scroll() {
+          Row() {
+            ForEach(this.commodities, (item: Commodity, index: number) => {
+              Column() {
+                // 商品图 + 左上角保鲜角标叠层
+                Stack({ alignContent: Alignment.TopStart }) {
+                  Image(item.commodityPic)
+                    .width(80)
+                    .height(80)
+                    .borderRadius(8)
+                    .objectFit(ImageFit.Cover)
+                    .backgroundColor($r('[module_base].color.white_f6'))
+                    // 缓存商品图屏幕中心与尺寸，供加购抛物线起飞起点使用
+                    .onAreaChange((_old: Area, nw: Area) => {
+                      const gx = Number(nw.globalPosition.x);
+                      const gy = Number(nw.globalPosition.y);
+                      const w = Number(nw.width);
+                      const h = Number(nw.height);
+                      if ((AppStorage.Get<string>('cover_active') ?? '') !== '') {
+                        return;
+                      }
+                      const cid = item.commodityId;
+                      AppStorage.SetOrCreate('fly_src_x_' + cid, gx + w / 2);
+                      AppStorage.SetOrCreate('fly_src_y_' + cid, gy + h / 2);
+                      AppStorage.SetOrCreate('fly_src_w_' + cid, w);
+                      AppStorage.SetOrCreate('fly_src_h_' + cid, h);
+                    })
 
-              Text(index === 0 ? '冷冻' : '冷藏')
-                .fontSize(10)
-                .fontColor('#176CA2')
-                .backgroundColor('#E9F5FF')
-                .borderRadius(3)
-                .padding({ left: 4, right: 4, top: 2, bottom: 2 })
-                .margin({ top: 6, right: 5 })
-            }
-            .layoutWeight(1)
-            .height(116)
-            .margin({ right: index < 2 ? 8 : 0 })
-            .backgroundColor(Color.White)
-            .borderRadius(9)
-            .clip(true)
-          }, (item: Commodity) => item.commodityId)
+                  if (getStorageShortTag(item).length > 0) {
+                    Text(getStorageShortTag(item))
+                      .fontSize(9)
+                      .fontColor('#176CA2')
+                      .backgroundColor('#E9F5FF')
+                      .borderRadius(3)
+                      .padding({
+                        left: 4,
+                        right: 4,
+                        top: 2,
+                        bottom: 2
+                      })
+                      .margin({ top: 5, left: 5 })
+                  }
+                }
+                .width(80)
+                .height(80)
+                .margin({ left: 4 })
+
+                // 商品名
+                Text(item.commodityName)
+                  .fontSize(12)
+                  .fontColor($r('[module_base].color.txt_color'))
+                  .fontWeight(FontWeight.Medium)
+                  .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+                  .margin({ top: 6 })
+
+                // 规格（灰色小字）
+                if (item.commoditySpec.length > 0) {
+                  Text(item.commoditySpec)
+                    .fontSize(10)
+                    .fontColor($r('[module_base].color.txt_color_999'))
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                    .margin({ top: 2 })
+                } else {
+                  Blank().height(12)
+                }
+
+                // 价格 + 加车按钮
+                Row() {
+                  Column() {
+                    Text('¥' + MoneyUtils.formattedAmount(item.price))
+                      .fontSize(14)
+                      .maxLines(1)
+                      .fontColor($r('[module_base].color.red_color'))
+                      .fontWeight(FontWeight.Bold)
+                    if (item.oldPrice > item.price) {
+                      Text('¥' + MoneyUtils.formattedAmount(item.oldPrice))
+                        .fontSize(10)
+                        .fontColor($r('[module_base].color.txt_color_999'))
+                        .decoration({
+                          color: $r('[module_base].color.txt_color_999'),
+                          type: TextDecorationType.LineThrough
+                        })
+                        .margin({ top: 1 })
+                    } else {
+                      Blank().height(10)
+                    }
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  if (item.hasStock) {
+                    AddCartButtonView({ commodity: item })
+                  } else {
+                    Text('补货中')
+                      .fontSize(10)
+                      .fontColor($r('[module_base].color.txt_color_999'))
+                      .padding({
+                        left: 6,
+                        right: 6,
+                        top: 3,
+                        bottom: 3
+                      })
+                      .backgroundColor('#F5F5F5')
+                      .borderRadius(9)
+                  }
+                }
+                .width('100%')
+                .alignItems(VerticalAlign.Center)
+                .margin({ top: 6 })
+              }
+              .width(100)
+              .padding({
+                left: 6,
+                right: 6,
+                top: 6,
+                bottom: 8
+              })
+              .margin({ right: index < this.commodities.length - 1 ? 8 : 0 })
+              .alignItems(HorizontalAlign.Start)
+              .borderRadius(10)
+              .backgroundColor(Color.White)
+              .onClick(() => {
+                AppRouter.toCommodityDetailPage(item.commodityId);
+              })
+            }, (item: Commodity) => item.commodityId)
+          }
+          .width('auto')
+          .padding({ left: 2, right: 2, bottom: 2 })
         }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
         .width('100%')
-        .margin({ top: 9 })
+        .align(Alignment.Start)
+        .margin({ top: 5 })
       }
       .width('auto')
       .margin({ left: 10, right: 10, top: 10 })
@@ -480,14 +654,37 @@ export struct GreenCardPage {
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text('展开 ⌃')
-          .fontSize(11)
-          .fontColor($r('[module_base].color.txt_color_999'))
-          .margin({ left: 8 })
-          .onClick(() => ToastUtil.show('自动续费可随时关闭'))
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 10, bottom: 4 })
+      .padding({
+        left: 14,
+        right: 14,
+        top: 10,
+        bottom: 4
+      })
+
+      // 从购物车 banner 进入时展示：本单开通会员最多省 ¥x
+      if (this.savingHint.length > 0) {
+        Row({ space: 4 }) {
+          SymbolGlyph($r('sys.symbol.leaf'))
+            .fontSize(13)
+            .fontColor(['#01A72B'])
+          Text() {
+            Span('本单开通会员最多省 ')
+              .fontColor($r('[module_base].color.txt_color'))
+            Span('¥' + this.savingHint)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('[module_base].color.red_color'))
+          }
+          .fontSize(12)
+          .maxLines(1)
+        }
+        .width('auto')
+        .backgroundColor('#EAF8EC')
+        .borderRadius(14)
+        .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+        .margin({ top: 2, bottom: 6 })
+      }
 
       this.PlanSelector()
       this.PaymentSelector()
@@ -517,15 +714,19 @@ export struct GreenCardPage {
       Row() {
         ForEach(this.plans, (plan: GreenCardPlan, index: number) => {
           Column() {
-            Text(plan.promotion.length > 0 ? plan.promotion : ' ')
-              .width('100%')
-              .height(18)
-              .fontSize(9)
-              .fontColor(plan.promotion.length > 0 ? '#E44943' : Color.Transparent)
-              .textAlign(TextAlign.Center)
-              .backgroundColor(plan.promotion.length > 0 ? '#FFF0EB' : Color.Transparent)
-              .borderRadius({ topLeft: 7, topRight: 7 })
+            // 1. 顶部活动标签：仅在有促销文案时渲染（连续包月/包季无文案时不占位）
+            if (plan.promotion.length > 0) {
+              Text(plan.promotion)
+                .width('100%')
+                .height(18)
+                .fontSize(9)
+                .fontColor('#E44943')
+                .textAlign(TextAlign.Center)
+                .backgroundColor('#FFF0EB')
+                .borderRadius({ topLeft: 7, topRight: 7 }) // 确保底部没有圆角
+            }
 
+            // 2. 底部主体价格卡片：有文案时顶部直角与标签贴合；无文案时顶部圆角独立成卡
             Row() {
               Text(plan.title)
                 .fontSize(13)
@@ -542,16 +743,43 @@ export struct GreenCardPage {
                 .fontColor(GreenCardPage.PRICE_RED)
             }
             .width('100%')
-            .height(55)
+            .layoutWeight(1)
             .justifyContent(FlexAlign.Center)
             .alignItems(VerticalAlign.Center)
             .backgroundColor(this.selectedPlan === index ? '#FFF8D9' : '#F7F7F7')
+            // 有促销文案：底部卡片只设左下、右下圆角，顶部为直角与上方标签无缝贴合
+            // 无促销文案（连续包月/包季）：顶部也设圆角，作为独立完整卡片展示
+            .borderRadius(plan.promotion.length > 0
+              ? {
+                bottomLeft: 8,
+                bottomRight: 8,
+                topLeft: 0,
+                topRight: 0
+              }
+              : {
+                bottomLeft: 8,
+                bottomRight: 8,
+                topLeft: 8,
+                topRight: 8
+              })
             .border({
               width: this.selectedPlan === index ? 1.5 : 0,
               color: this.selectedPlan === index ? '#D8BC57' : Color.Transparent,
-              radius: 8
+              // 边框的圆角也要和背景圆角保持一致
+              radius: plan.promotion.length > 0
+                ? {
+                  bottomLeft: 8,
+                  bottomRight: 8,
+                  topLeft: 0,
+                  topRight: 0
+                }
+                : {
+                  bottomLeft: 8,
+                  bottomRight: 8,
+                  topLeft: 8,
+                  topRight: 8
+                }
             })
-            .borderRadius(8)
           }
           .width(137)
           .height(75)
@@ -561,7 +789,12 @@ export struct GreenCardPage {
           })
         }, (plan: GreenCardPlan) => plan.title)
       }
-      .padding({ left: 10, right: 2, top: 4, bottom: 4 })
+      .padding({
+        left: 10,
+        right: 2,
+        top: 4,
+        bottom: 4
+      })
     }
     .width('100%')
     .height(85)
@@ -612,7 +845,12 @@ export struct GreenCardPage {
       }, (payment: GreenCardPayment) => payment.name)
     }
     .width('100%')
-    .padding({ left: 14, right: 10, top: 2, bottom: 8 })
+    .padding({
+      left: 14,
+      right: 10,
+      top: 2,
+      bottom: 8
+    })
   }
 
   @Builder

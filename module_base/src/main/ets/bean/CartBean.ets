@@ -19,10 +19,12 @@ export class FullReduction {
  * @author weioule
  * @date 2025-11-05
  * 购物车商品条目
+ * 唯一标识 cartItemId = commodityId + processingOption + skuOption 三元组
+ * 同商品不同规格/不同处理方式 → 独立 CartItem；同三元组 → 合并 quantity++
  */
 @Observed
 export class CartItem {
-  constructor(commodity?: Commodity) {
+  constructor(commodity?: Commodity, processingOption: string = '', skuOption: string = '') {
     if (commodity) {
       this.commodityId = commodity.commodityId;
       this.commodityName = commodity.commodityName;
@@ -36,9 +38,16 @@ export class CartItem {
       this.commoditySubName = commodity.commoditySubName;
       this.salesVolume = commodity.salesVolume;
       this.discountTag = commodity.discountTag;
+      this.isLiveFresh = commodity.isLiveFresh;
+      this.processingOption = processingOption.length > 0 ? processingOption : (commodity.processingOptions.length > 0 ? commodity.processingOptions[0] : '');
+      this.skuOption = skuOption.length > 0 ? skuOption : (commodity.skuOptions.length > 0 ? commodity.skuOptions[0] : '');
+      this.isLimitedDeal = commodity.isLimitedDeal;
+      this.cartItemId = CartItem.makeId(this.commodityId, this.processingOption, this.skuOption);
     }
   }
 
+  /** 购物车子项唯一标识，同商品不同规格/不同处理方式各自独立 */
+  cartItemId: string = '';
   commodityId: string = '';
   commodityName: string = '';
   commodityPic: Resource = $r("app.media.img_product1");
@@ -53,10 +62,23 @@ export class CartItem {
   salesVolume: number = 0;
   discountTag: string = '';
   checked: boolean = true;
+  /** 是否为需要宰杀处理的活鲜商品 */
+  isLiveFresh: boolean = false;
+  /** 用户选择的活鲜处理方式 */
+  processingOption: string = '';
+  /** 用户选择的规格名称（如 "8个 家庭装"） */
+  skuOption: string = '';
+  /** 是否为限时抢购商品（用于购物车展示抢购标签） */
+  isLimitedDeal: boolean = false;
 
   /** 小计金额 */
   get subtotal(): number {
     return this.price * this.quantity;
+  }
+
+  /** 根据三元组生成唯一 cartItemId，格式: "<commodityId>|p=<processingOption>|s=<skuOption>" */
+  static makeId(commodityId: string, processingOption: string, skuOption: string): string {
+    return commodityId + '|p=' + processingOption + '|s=' + skuOption;
   }
 }
 

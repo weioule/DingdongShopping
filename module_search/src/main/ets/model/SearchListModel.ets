@@ -3,7 +3,7 @@ import { SearchCategoryBean as SearchCategoryBean } from '../bean/SearchCategory
 import { ResultParams } from '../pages/SearchListPage';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
-import { CategorySeedItem, getFirstCategorySeeds, matchCategoryIds } from 'module_base/src/main/ets/common/CategorySeed';
+import { CategorySeedItem, getCategoryPicture, getFirstCategorySeeds } from 'module_base/src/main/ets/common/CategorySeed';
 
 /**
  * @author weioule
@@ -35,42 +35,18 @@ export class SearchListModel {
     });
   }
 
-  /** 搜索页顶部的分类筛选 Tab，用 CategorySeed 真实分类名 */
+  /** 搜索页顶部的分类筛选 Tab：名称、顺序、图标全部取自项目分类种子，与首页图标、分类页一致 */
   querySearchCategoryList(kw: string): Promise<string> {
     return new Promise((resolve, reject) => {
       let list: SearchCategoryBean[] = [];
-      let matchedIds: string[] = matchCategoryIds(kw);
       let categories: CategorySeedItem[] = getFirstCategorySeeds();
-
-      // 如果关键词能命中分类，优先展示匹配的分类
-      if (matchedIds.length > 0) {
-        for (let i = 0; i < categories.length; i++) {
-          let fc: CategorySeedItem = categories[i];
-          // 只取一级分类
-          if (matchedIds.indexOf(fc.id) >= 0 || kw.length === 0) {
-            let bean = new SearchCategoryBean();
-            bean.classifyId = fc.id;
-            bean.classifyName = fc.name;
-            list.push(bean);
-          }
-        }
-        // 至少保留一个兜底
-        if (list.length === 0) {
-          let bean = new SearchCategoryBean();
-          bean.classifyId = 'all';
-          bean.classifyName = '全部';
-          list.push(bean);
-        }
-      } else {
-        // 没命中分类时，显示全部分类作为筛选
-        for (let i = 0; i < categories.length; i++) {
-          let bean = new SearchCategoryBean();
-          bean.classifyId = categories[i].id;
-          bean.classifyName = categories[i].name;
-          list.push(bean);
-        }
+      for (let i = 0; i < categories.length; i++) {
+        let bean = new SearchCategoryBean();
+        bean.classifyId = categories[i].id;
+        bean.classifyName = categories[i].name;
+        bean.picUrl = getCategoryPicture(categories[i].id);
+        list.push(bean);
       }
-
       this.searchCategoryList(list);
       resolve('');
     })
@@ -92,7 +68,37 @@ export class SearchListModel {
         this.lastFullResult = repoResult;
       }
 
-      let totalSize = this.lastFullResult.length;
+      // 分类 Tab 过滤：按一级分类从仓库取商品 id，筛出当前搜索结果中的对应商品
+      let resultList: Commodity[] = this.lastFullResult;
+      if (params.classifyId.length > 0) {
+        let categoryCommodities: Commodity[] = CommodityRepository.getByCategoryId(params.classifyId);
+        let categoryIds: Set<string> = new Set<string>();
+        for (let i = 0; i < categoryCommodities.length; i++) {
+          categoryIds.add(categoryCommodities[i].commodityId);
+        }
+        let filtered: Commodity[] = [];
+        for (let i = 0; i < resultList.length; i++) {
+          if (categoryIds.has(resultList[i].commodityId)) {
+            filtered.push(resultList[i]);
+          }
+        }
+        resultList = filtered;
+      }
+
+      // 排序：销量、价格升降序，在副本上排序，避免打乱缓存的全量结果顺序
+      let sortedList: Commodity[] = resultList.slice();
+      if (params.searchType === 1) {
+        sortedList.sort((c1: Commodity, c2: Commodity) => c2.salesVolume - c1.salesVolume);
+      } else if (params.searchType === 2) {
+        if (params.priceSortType === 1) {
+          sortedList.sort((c1: Commodity, c2: Commodity) => c1.price - c2.price);
+        } else if (params.priceSortType === -1) {
+          sortedList.sort((c1: Commodity, c2: Commodity) => c2.price - c1.price);
+        }
+      }
+      resultList = sortedList;
+
+      let totalSize = resultList.length;
       let pageSize = params.pageSize;
       let maxPage = Math.max(1, Math.ceil(totalSize / pageSize));
       let hasNextPage = params.pageNo < maxPage;
@@ -104,22 +110,27 @@ export class SearchListModel {
       let start = (params.pageNo - 1) * pageSize;
       let end = Math.min(start + pageSize, totalSize);
       if (start < totalSize) {
-        searchList = this.lastFullResult.slice(start, end);
+        searchList = resultList.slice(start, end);
       }
 
-      // 最后一页：补猜你喜欢（仓库里所有商品，不含已命中的）
+      // 最后一页之后：补猜你喜欢（仓库里所有商品，不含已命中的），按页偏移分页避免重复
       if (params.pageNo >= maxPage) {
         let allRepo = CommodityRepository.getAll();
         let hitIds: Set<string> = new Set();
-        for (let i = 0; i < this.lastFullResult.length; i++) {
-          hitIds.add(this.lastFullResult[i].commodityId);
+        for (let i = 0; i < resultList.length; i++) {
+          hitIds.add(resultList[i].commodityId);
         }
-        for (let i = 0; i < allRepo.length && guessYouLikeList.length < pageSize; i++) {
+        let candidates: Commodity[] = [];
+        for (let i = 0; i < allRepo.length; i++) {
           if (!hitIds.has(allRepo[i].commodityId)) {
-            guessYouLikeList.push(allRepo[i]);
+            candidates.push(allRepo[i]);
           }
         }
-        hasNextPage = guessYouLikeList.length > 0;
+        let guessStart = (params.pageNo - maxPage) * pageSize;
+        for (let i = guessStart; i < candidates.length && guessYouLikeList.length < pageSize; i++) {
+          guessYouLikeList.push(candidates[i]);
+        }
+        hasNextPage = guessStart + pageSize < candidates.length;
       }
 
       resolve('');

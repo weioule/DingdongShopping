@@ -11,6 +11,14 @@
     {
       "name": "EntryAbility_label",
       "value": "咚咚买菜"
+    },
+    {
+      "name": "camera_scan_reason",
+      "value": "用于扫一扫功能识别商品条码或二维码"
+    },
+    {
+      "name": "microphone_voice_reason",
+      "value": "用于语音搜索功能识别语音内容"
     }
   ]
 }

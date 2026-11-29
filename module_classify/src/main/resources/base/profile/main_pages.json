@@ -1,5 +1,8 @@
 {
   "src": [
-    "pages/ClassifyPage"
+    "pages/ClassifyPage",
+    "pages/CommodityDetailPage",
+    "pages/RankingPage",
+    "pages/CommodityReviewPage"
   ]
 }

@@ -1,5 +1,7 @@
+import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 import { CommodityRepository } from 'module_base/src/main/ets/common/CommodityRepository';
-import { AiMealPlan, AiRecommendation, AiShoppingItem } from '../bean/AiAssistantBean';
+import { MoneyUtils } from 'module_base/src/main/ets/utils/MoneyUtils';
+import { AiMealPlan, AiRecommendation, AiReply, AiShoppingItem } from '../bean/AiAssistantBean';
 import { AiLlmClient } from './AiLlmClient';
 import { AiMockData } from './AiMockData';
 
@@ -10,7 +12,23 @@ import { AiMockData } from './AiMockData';
 export class AiAssistantService {
   private llmClient: AiLlmClient = new AiLlmClient();
 
-  /** 页面使用：大模型优先，失败静默回退本地规则 */
+  /** 页面使用：商品知识问答直接本地回答，其余走菜谱推荐 */
+  async replyAsync(input: string, commodity: Commodity | null): Promise<AiReply> {
+    let commodityAnswer = this.answerCommodityQuestion(input, commodity);
+    let reply = new AiReply();
+    if (commodityAnswer.length > 0) {
+      reply.content = commodityAnswer;
+      reply.commodity = commodity;
+      reply.quickQuestions = ['这款怎么保存更新鲜？', '孕妇可以吃吗？', '有什么简单好吃的做法？'];
+      return reply;
+    }
+    reply.content = '根据你的需求，推荐下面这份买菜方案：';
+    reply.recommendation = await this.recommendAsync(input);
+    reply.quickQuestions = ['换一份更清淡的菜谱', '预算再低一点', '推荐一份40元以内的早餐'];
+    return reply;
+  }
+
+  /** 大模型优先，失败静默回退本地规则 */
   async recommendAsync(input: string): Promise<AiRecommendation> {
     let remote = await this.llmClient.recommend(input);
     if (remote !== null) {
@@ -63,6 +81,37 @@ export class AiAssistantService {
     }
     recommendation.summary = scene;
     return recommendation;
+  }
+
+  /**
+   * 商品知识问答：命中孕妇能不能吃、保存、做法等问题时，直接用仓库里的商品信息回答。
+   * 未命中返回空字符串，交给菜谱推荐处理。
+   */
+  private answerCommodityQuestion(input: string, commodity: Commodity | null): string {
+    if (commodity === null) {
+      return '';
+    }
+    //菜谱类需求优先走买菜推荐，避免“家常菜的做法”被当商品做法回答
+    if (input.indexOf('菜谱') >= 0 || input.indexOf('家常菜') >= 0 ||
+      input.indexOf('一周') >= 0 || input.indexOf('食材') >= 0) {
+      return '';
+    }
+    let name = commodity.commodityName;
+    let advice = '';
+    if (input.indexOf('孕妇') >= 0 || input.indexOf('能吃') >= 0 || input.indexOf('可以吃') >= 0) {
+      advice = `${name}可以适量食用，建议每次一小份，吃之前清洗干净；孕期如有血糖或过敏问题，请先咨询医生。`;
+    } else if (input.indexOf('几天') >= 0 || input.indexOf('保存') >= 0 || input.indexOf('保质') >= 0) {
+      advice = `${name}建议冷藏保存，2—3天内吃完风味最佳；吃之前再清洗，避免久放影响口感。`;
+    } else if (input.indexOf('做法') >= 0 || input.indexOf('怎么吃') >= 0 || input.indexOf('好吃') >= 0) {
+      advice = `${name}洗净即可直接食用；也可以冷藏后享用，或搭配酸奶、沙拉，口感更清爽。`;
+    } else {
+      return '';
+    }
+    let price = `¥${MoneyUtils.formattedAmount(commodity.price)}`;
+    if (commodity.oldPrice > commodity.price) {
+      price += `（原价¥${MoneyUtils.formattedAmount(commodity.oldPrice)}）`;
+    }
+    return `${advice}\n\n商品亮点\n· ${commodity.commoditySubName}\n· 产地直采，新鲜到货\n基本信息\n· 规格：${commodity.commoditySpec}/${commodity.commodityUnit}\n· 售价：${price}\n· 库存：${commodity.hasStock ? '现货充足' : '暂时缺货'}`;
   }
 
   private selectPlan(input: string): AiMealPlan {

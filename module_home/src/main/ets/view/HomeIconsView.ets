@@ -1,6 +1,7 @@
 import { RefreshState } from 'module_base/src/main/ets/refresh/MyPullToRefresh';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import { CategoryBean as CategoryBean } from 'module_base/src/main/ets/bean/CategoryBean';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 
 /**
  * @author weioule
@@ -40,6 +41,10 @@ export struct HomeIconsView {
             }
             .justifyContent(FlexAlign.Center)
             .alignItems(HorizontalAlign.Center)
+            .onClick(() => {
+              //切换到分类页并选中对应分类
+              AppRouter.toClassifyTab(item.categoryId)
+            })
           }
         })
       }
@@ -55,7 +60,7 @@ export struct HomeIconsView {
       .layoutDirection(GridDirection.Row)
       .margin({
         left: -8,
-        top: 15,
+        top: 10,
         right: -8,
         bottom: 5
       }) // 使用负边距让内容可以滑出padding区域
@@ -63,12 +68,12 @@ export struct HomeIconsView {
       ScrollBar({ scroller: this.scroller, direction: ScrollBarDirection.Horizontal, state: BarState.On }) {
         Column()
           .width(15)
-          .height(5)
+          .height(4)
           .borderRadius(3)
           .backgroundColor(Color.Green)
       }
       .width(30)
-      .height(5)
+      .height(4)
       .id('scrollBar')
       .borderRadius(3)
       .margin({ bottom: 5 })
@@ -78,6 +83,6 @@ export struct HomeIconsView {
     .margin({ top: 8 })
     .backgroundColor(Color.White)
     .border({ radius: { topLeft: 10, topRight: 10 } })
-    .height(200) //指定精确高度，因外部容器是RelativeContainer，避免渲染时因计算误差出现缝隙
+    .height(195) //指定精确高度，因外部容器是RelativeContainer，避免渲染时因计算误差出现缝隙
   }
 }

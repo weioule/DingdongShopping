@@ -1,5 +1,5 @@
 import { MyApp } from 'module_base/src/main/ets/common/Application';
-import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 
 @Component
@@ -16,7 +16,8 @@ export struct SwiperWithIndicatorView {
             .height(150)
             .borderRadius(10)
             .onClick(() => {
-              ToastUtil.show(banner.commodityName)
+              //跳转到当前展示商品的详情页
+              AppRouter.toCommodityDetailPage(banner.commodityId)
             })
         })
       }

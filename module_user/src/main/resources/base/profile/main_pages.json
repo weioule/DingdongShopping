@@ -4,6 +4,7 @@
     "pages/SettingsPage",
     "pages/MessageCenterPage",
     "pages/GreenCardPage",
-    "pages/OrderListPage"
+    "pages/OrderListPage",
+    "pages/OrderDetailPage"
   ]
 }

@@ -54,7 +54,7 @@ const SUB_CATEGORIES: SubCategorySeedItem[] = [
   new SubCategorySeedItem('vegetable_leafy', '叶菜类', 'vegetable',
     ['greens', 'spinach', 'lettuce', 'green_onion']),
   new SubCategorySeedItem('vegetable_root', '根茎类', 'vegetable',
-    ['carrot', 'potato', 'onion', 'lotus_root', 'garlic']),
+    ['carrot', 'potato', 'onion', 'lotus_root', 'garlic', 'bamboo_shoot']),
   new SubCategorySeedItem('vegetable_melon', '茄果瓜类', 'vegetable',
     ['tomato', 'green_pepper', 'cucumber', 'winter_melon', 'corn']),
   new SubCategorySeedItem('vegetable_mushroom', '菌菇花菜', 'vegetable',
@@ -72,7 +72,7 @@ const SUB_CATEGORIES: SubCategorySeedItem[] = [
   new SubCategorySeedItem('seafood_fish', '鱼类', 'seafood',
     ['bass', 'basa_fillet']),
   new SubCategorySeedItem('seafood_shell', '虾蟹贝类', 'seafood',
-    ['shrimp', 'clam', 'shrimp_skin']),
+    ['shrimp', 'clam', 'shrimp_skin', 'mantis_shrimp']),
   new SubCategorySeedItem('seafood_algae', '藻类', 'seafood',
     ['seaweed']),
 
@@ -87,9 +87,9 @@ const SUB_CATEGORIES: SubCategorySeedItem[] = [
     ['toast', 'butter', 'cheese', 'oats']),
 
   new SubCategorySeedItem('fruit_seasonal', '时令鲜果', 'fruit',
-    ['apple', 'banana', 'orange', 'pear', 'watermelon']),
+    ['apple', 'banana', 'orange', 'pear', 'watermelon', 'sugar_orange']),
   new SubCategorySeedItem('fruit_berry', '莓果葡萄', 'fruit',
-    ['blueberry', 'cherry_tomato', 'grape']),
+    ['blueberry', 'cherry_tomato', 'grape', 'strawberry']),
 
   new SubCategorySeedItem('staple_grain', '米面杂粮', 'staple',
     ['rice', 'flour', 'oats']),

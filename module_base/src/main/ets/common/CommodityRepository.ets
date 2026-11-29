@@ -98,8 +98,18 @@ export class CommodityRepository {
     commodity.minBuyQuantity = seed.minBuyQuantity;
     commodity.hasStock = seed.hasStock;
     commodity.discountTag = seed.discountTag;
+    // 无活动文案时按售价与原价的差自动生成折扣标签（如 8.27折），保证列表卡片有折扣标签
+    if (commodity.discountTag.length === 0 && commodity.oldPrice > commodity.price) {
+      commodity.discountTag = (commodity.price / commodity.oldPrice * 10).toFixed(2) + '折';
+    }
     commodity.salesVolume = 200 + (index * 173) % 1800;
     commodity.commodityPic = getCommodityPicture(seed.id);
+    commodity.isLiveFresh = seed.isLiveFresh;
+    commodity.processingOptions = seed.processingOptions;
+    commodity.skuOptions = seed.skuOptions;
+    commodity.skuDeltas = seed.skuDeltas;
+    commodity.isLimitedDeal = seed.isLimitedDeal;
+    commodity.remainingStock = seed.remainingStock;
     CommodityRepository.commodities.push(commodity);
     CommodityRepository.seedIdMap.set(seed.id, commodity);
   }

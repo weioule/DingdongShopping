@@ -10,6 +10,7 @@ import { PopularSearchesPageModel } from '../model/PopularSearchesPageModel';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import PreferencesUtils, { PreferencesKey } from 'module_base/src/main/ets/utils/PreferencesUtils';
 import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/utils/StatusBarUtils';
+import { CartEntryView } from 'module_base/src/main/ets/view/CartEntryView';
 
 /**
  * @author weioule
@@ -20,7 +21,6 @@ import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/
 export struct PopularSearchesPage {
   private timeoutId: number = 0
   @State keyword: string = '';
-  @State cartNum: number = 100
   @State scrollHeight: number = 0
   @State searchHistoryHeight: number = 0
   @State placeholder: string = '';
@@ -133,7 +133,8 @@ export struct PopularSearchesPage {
               })
 
             TextInput({
-              text: this.keyword,
+              // 双向绑定，避免联想词等状态刷新时把光标重置到末尾，导致无法拖动光标定位
+              text: $$this.keyword,
               placeholder: this.placeholder
             })
               .fontSize(13)
@@ -214,47 +215,12 @@ export struct PopularSearchesPage {
           bottom: { anchor: '__container__', align: VerticalAlign.Bottom }
         })
 
-        RelativeContainer() {
-          Image($r('app.media.ic_cart'))
-            .width(24)
-            .height(24)
-            .id('iv_cart')
-            .objectFit(ImageFit.Contain)
-            .alignRules({
-              top: { anchor: '__container__', align: VerticalAlign.Top },
-              bottom: { anchor: '__container__', align: VerticalAlign.Bottom }
-            })
-
-          Text((this.cartNum > 99) ? "99+" : `${this.cartNum}`)
-            .height(13)
-            .fontSize(10)
-            .width('auto')
-            .minFontSize(8)
-            .borderRadius(6)
-            .margin({ left: -10 })
-            .fontColor(Color.White)
-            .textAlign(TextAlign.Center)
-            .constraintSize({ minWidth: 13 })
-            .backgroundColor($r('[module_base].color.red_color'))
-            .visibility(this.cartNum > 0 ? Visibility.Visible : Visibility.None)
-            .padding({
-              top: 1,
-              bottom: 1,
-              left: 2,
-              right: 2
-            })
-            .alignRules({
-              top: { anchor: '__container__', align: VerticalAlign.Top },
-              left: { anchor: 'iv_cart', align: HorizontalAlign.End }
-            })
+        Row() {
+          // 购物车入口复用公共 CartEntryView，角标数量与全局购物车实时同步
+          CartEntryView({ pageKey: 'popular_search' })
         }
-        .width(50)
-        .height(30)
         .id('rc_cart')
-        .padding({ left: 10 })
-        .onClick(async () => {
-          AppRouter.toCartPage();
-        })
+        .height(30)
         .alignRules({
           top: { anchor: '__container__', align: VerticalAlign.Top },
           right: { anchor: '__container__', align: HorizontalAlign.End },

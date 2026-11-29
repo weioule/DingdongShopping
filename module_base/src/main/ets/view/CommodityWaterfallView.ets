@@ -1,4 +1,5 @@
 import { Commodity } from '../bean/ClassifyBean';
+import { AppRouter } from '../common/AppRouter';
 import { MyApp } from '../common/Application';
 import { CommodityItemView } from './CommodityItemView';
 
@@ -17,6 +18,12 @@ export struct CommodityWaterfallView {
   @Prop rowGap: number = 10;
   /** 透传给 CommodityItemView，用于刷新/加载状态下屏蔽点击 */
   @Prop state: number = 0;
+  /** 标记本瀑布流位于 bottomSheet/contentCover 弹层内：onAreaChange 忽略 cover_active 拦截，始终写抛物线起点 */
+  @Prop flyToTab: boolean = false;
+  /** 卡片点击回调：透传给 CommodityItemView；默认跳详情，弹层内由父级接管（先隐藏弹层再跳详情） */
+  onItemClick: (commodity: Commodity) => void = (c: Commodity) => {
+    AppRouter.toCommodityDetailPage(c.commodityId);
+  };
 
   @State sections: WaterFlowSections = new WaterFlowSections();
   @State contentHeight: number = 0;
@@ -58,7 +65,7 @@ export struct CommodityWaterfallView {
     WaterFlow({ scroller: this.scroller, sections: this.sections }) {
       ForEach(this.commodities, (item: Commodity) => {
         FlowItem() {
-          CommodityItemView({ commodity: item, state: this.state })
+          CommodityItemView({ commodity: item, state: this.state, flyToTab: this.flyToTab, onItemClick: this.onItemClick })
         }
         .onAreaChange((oldValue: Area, newValue: Area) => {
           this.onItemMeasured((newValue.position.y as number) + (newValue.height as number));

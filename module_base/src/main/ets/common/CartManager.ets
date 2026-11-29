@@ -2,6 +2,14 @@ import { CartInfo, CartItem, FullReduction } from '../bean/CartBean';
 import { Commodity } from '../bean/ClassifyBean';
 import { preferences } from '@kit.ArkData';
 
+/** 批量加购入参：商品 + 活鲜处理方式（可选） + 规格名（可选） */
+export class CartAddItem {
+  commodity: Commodity = new Commodity();
+  processingOption: string = '';
+  /** 用户选的规格名，如 "8个 家庭装"；空字符串表示用默认规格 */
+  skuOption: string = '';
+}
+
 /**
  * @author weioule
  * @date 2025-11-05
@@ -12,7 +20,7 @@ import { preferences } from '@kit.ArkData';
  */
 export class CartManager {
   private static readonly CART_INFO_KEY: string = 'cartInfo';
-  private static readonly PREF_NAME: string = 'dingdong_cart';
+  private static readonly PREF_NAME: string = 'fresh_mart_cart';
   private static readonly PREF_KEY_ITEMS: string = 'cart_items';
 
   /** 获取购物车数据（首次调用时自动从本地恢复） */
@@ -38,6 +46,7 @@ export class CartManager {
       for (let i = 0; i < arr.length; i++) {
         let raw = arr[i];
         let item = new CartItem();
+        item.cartItemId = raw['cartItemId'] as string ?? '';
         item.commodityId = raw['commodityId'] as string;
         item.commodityName = raw['commodityName'] as string;
         item.commodityPic = raw['commodityPic'] as Resource;
@@ -52,6 +61,14 @@ export class CartManager {
         item.salesVolume = raw['salesVolume'] as number;
         item.discountTag = raw['discountTag'] as string;
         item.checked = raw['checked'] as boolean;
+        item.isLiveFresh = raw['isLiveFresh'] as boolean ?? false;
+        item.processingOption = raw['processingOption'] as string ?? '';
+        item.skuOption = raw['skuOption'] as string ?? '';
+        item.isLimitedDeal = raw['isLimitedDeal'] as boolean ?? false;
+        // 兼容老数据：没有 cartItemId 时用三元组自动生成
+        if (item.cartItemId.length === 0) {
+          item.cartItemId = CartItem.makeId(item.commodityId, item.processingOption, item.skuOption);
+        }
         cartInfo.cartItems.push(item);
       }
       CartManager.refreshAllChecked(cartInfo);
@@ -109,6 +126,7 @@ export class CartManager {
     for (let i = 0; i < oldInfo.cartItems.length; i++) {
       let src = oldInfo.cartItems[i];
       let clone = new CartItem();
+      clone.cartItemId = src.cartItemId;
       clone.commodityId = src.commodityId;
       clone.commodityName = src.commodityName;
       clone.commodityPic = src.commodityPic;
@@ -123,6 +141,10 @@ export class CartManager {
       clone.salesVolume = src.salesVolume;
       clone.discountTag = src.discountTag;
       clone.checked = src.checked;
+      clone.isLiveFresh = src.isLiveFresh;
+      clone.processingOption = src.processingOption;
+      clone.skuOption = src.skuOption;
+      clone.isLimitedDeal = src.isLimitedDeal;
       newItems.push(clone);
     }
     next.cartItems = newItems;
@@ -147,19 +169,13 @@ export class CartManager {
   }
 
   /**
-   * 查找商品在购物车中的下标
-   * 1. 优先按商品 id 精确匹配
-   * 2. 兜底：历史随机 id 的商品按商品名称匹配（兼容改造前的购物车数据）
+   * 查找购物车中已存在的同三元组条目
+   * 唯一匹配键 = cartItemId = commodityId + processingOption + skuOption
    */
-  private static findItemIndex(cartInfo: CartInfo, commodity: Commodity): number {
+  private static findItemIndex(cartInfo: CartInfo, commodityId: string, processingOption: string, skuOption: string): number {
+    let targetId = CartItem.makeId(commodityId, processingOption, skuOption);
     for (let i = 0; i < cartInfo.cartItems.length; i++) {
-      if (cartInfo.cartItems[i].commodityId === commodity.commodityId) {
-        return i;
-      }
-    }
-    for (let i = 0; i < cartInfo.cartItems.length; i++) {
-      let item = cartInfo.cartItems[i];
-      if (!CartManager.isStableId(item.commodityId) && item.commodityName === commodity.commodityName) {
+      if (cartInfo.cartItems[i].cartItemId === targetId) {
         return i;
       }
     }
@@ -171,30 +187,42 @@ export class CartManager {
    * 传入 cartInfo 而非内部取全局状态，保证组件在 AppStorage 变化后能触发刷新
    */
   static getCommodityQuantity(cartInfo: CartInfo, commodity: Commodity): number {
-    let index = CartManager.findItemIndex(cartInfo, commodity);
-    return index >= 0 ? cartInfo.cartItems[index].quantity : 0;
+    // 角标统计所有同名商品总数（不同处理方式的活鲜也累加）
+    let count = 0;
+    for (let i = 0; i < cartInfo.cartItems.length; i++) {
+      if (cartInfo.cartItems[i].commodityId === commodity.commodityId) {
+        count += cartInfo.cartItems[i].quantity;
+      }
+    }
+    return count;
   }
 
   /** 添加商品到购物车 */
-  static addCommodity(commodity: Commodity): void {
-    CartManager.addCommodities([commodity]);
+  static addCommodity(commodity: Commodity, processingOption: string = '', skuOption: string = ''): void {
+    let item: CartAddItem = new CartAddItem();
+    item.commodity = commodity;
+    item.processingOption = processingOption;
+    item.skuOption = skuOption;
+    CartManager.addCommodities([item]);
   }
 
   /** 批量添加商品，合并为一次状态通知和持久化，供 AI 菜谱清单等场景复用 */
-  static addCommodities(commodities: Commodity[]): void {
-    if (commodities.length === 0) {
+  static addCommodities(items: CartAddItem[]): void {
+    if (items.length === 0) {
       return;
     }
     let cartInfo = CartManager.getCartInfo();
-    for (let i = 0; i < commodities.length; i++) {
-      let commodity = commodities[i];
-      let existingIndex = CartManager.findItemIndex(cartInfo, commodity);
+    for (let i = 0; i < items.length; i++) {
+      let commodity = items[i].commodity;
+      let processingOption = items[i].processingOption ?? '';
+      let skuOption = items[i].skuOption ?? '';
+      let existingIndex = CartManager.findItemIndex(cartInfo, commodity.commodityId, processingOption, skuOption);
       if (existingIndex >= 0) {
         cartInfo.cartItems[existingIndex].quantity++;
         // 再次加购的商品应进入结算清单
         cartInfo.cartItems[existingIndex].checked = true;
       } else {
-        let cartItem = new CartItem(commodity);
+        let cartItem = new CartItem(commodity, processingOption, skuOption);
         cartItem.quantity = commodity.minBuyQuantity > 0 ? commodity.minBuyQuantity : 1;
         cartItem.checked = true;
         cartInfo.cartItems.push(cartItem);
@@ -204,10 +232,10 @@ export class CartManager {
     CartManager.saveAndNotify(cartInfo);
   }
 
-  /** 从购物车移除商品 */
-  static removeCommodity(commodityId: string): void {
+  /** 从购物车移除指定子项（按 cartItemId） */
+  static removeCartItem(cartItemId: string): void {
     let cartInfo = CartManager.getCartInfo();
-    cartInfo.cartItems = cartInfo.cartItems.filter(item => item.commodityId !== commodityId);
+    cartInfo.cartItems = cartInfo.cartItems.filter(item => item.cartItemId !== cartItemId);
     CartManager.refreshAllChecked(cartInfo);
     CartManager.saveAndNotify(cartInfo);
   }
@@ -239,11 +267,11 @@ export class CartManager {
     CartManager.saveAndNotify(cartInfo);
   }
 
-  /** 切换单个商品选中状态 */
-  static toggleItemChecked(commodityId: string): void {
+  /** 切换单个子项选中状态（按 cartItemId） */
+  static toggleItemChecked(cartItemId: string): void {
     let cartInfo = CartManager.getCartInfo();
     for (let i = 0; i < cartInfo.cartItems.length; i++) {
-      if (cartInfo.cartItems[i].commodityId === commodityId) {
+      if (cartInfo.cartItems[i].cartItemId === cartItemId) {
         cartInfo.cartItems[i].checked = !cartInfo.cartItems[i].checked;
         break;
       }
@@ -252,11 +280,11 @@ export class CartManager {
     CartManager.saveAndNotify(cartInfo);
   }
 
-  /** 商品数量 +1 */
-  static increaseQuantity(commodityId: string): void {
+  /** 子项数量 +1（按 cartItemId） */
+  static increaseQuantity(cartItemId: string): void {
     let cartInfo = CartManager.getCartInfo();
     for (let i = 0; i < cartInfo.cartItems.length; i++) {
-      if (cartInfo.cartItems[i].commodityId === commodityId) {
+      if (cartInfo.cartItems[i].cartItemId === cartItemId) {
         cartInfo.cartItems[i].quantity++;
         break;
       }
@@ -265,11 +293,11 @@ export class CartManager {
     CartManager.saveAndNotify(cartInfo);
   }
 
-  /** 商品数量 -1 */
-  static decreaseQuantity(commodityId: string): void {
+  /** 子项数量 -1（按 cartItemId）；数量为1时调用方应弹出删除确认 */
+  static decreaseQuantity(cartItemId: string): void {
     let cartInfo = CartManager.getCartInfo();
     for (let i = 0; i < cartInfo.cartItems.length; i++) {
-      if (cartInfo.cartItems[i].commodityId === commodityId) {
+      if (cartInfo.cartItems[i].cartItemId === cartItemId) {
         if (cartInfo.cartItems[i].quantity > 1) {
           cartInfo.cartItems[i].quantity--;
         }
@@ -282,7 +310,14 @@ export class CartManager {
 
   /** 获取购物车商品总数 */
   static getTotalCount(): number {
-    let cartInfo = CartManager.getCartInfo();
+    return CartManager.getTotalQuantity(CartManager.getCartInfo());
+  }
+
+  /**
+   * 购物车商品总数量（角标使用，传入 cartInfo 而非内部取全局状态，
+   * 与 getCommodityQuantity 一致，保证组件在 AppStorage 变化后能触发刷新）
+   */
+  static getTotalQuantity(cartInfo: CartInfo): number {
     let count = 0;
     for (let i = 0; i < cartInfo.cartItems.length; i++) {
       count += cartInfo.cartItems[i].quantity;

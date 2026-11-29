@@ -2,7 +2,7 @@ import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 import { AddCartButtonView } from 'module_base/src/main/ets/view/AddCartButtonView';
 import { PriceView } from 'module_base/src/main/ets/view/PriceView';
 import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
-import { CartManager } from 'module_base/src/main/ets/common/CartManager';
+import { CartManager, CartAddItem } from 'module_base/src/main/ets/common/CartManager';
 import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
 import { AiRecommendation, AiShoppingItem } from '../bean/AiAssistantBean';
 
@@ -20,13 +20,14 @@ export struct AiRecommendationView {
       ToastUtil.show('请至少选择一件商品');
       return;
     }
-    let commodities: Commodity[] = [];
+    let items: CartAddItem[] = [];
     for (let i = 0; i < selectedItems.length; i++) {
-      commodities.push(selectedItems[i].commodity);
+      let item: CartAddItem = new CartAddItem();
+      item.commodity = selectedItems[i].commodity;
+      items.push(item);
     }
-    CartManager.addCommodities(commodities);
-    this.onAdded(this.messageId, commodities.length);
-    ToastUtil.show(`已加购${commodities.length}件商品`);
+    CartManager.addCommodities(items);
+    this.onAdded(this.messageId, items.length);
   }
 
   build() {
@@ -128,6 +129,9 @@ export struct AiRecommendationView {
         }
         .width('100%')
         .padding({ top: 10, bottom: 10 })
+        .onClick(() => {
+          AppRouter.toCommodityDetailPage(item.commodity.commodityId);
+        })
       }, (item: AiShoppingItem) => item.commodity.commodityId)
 
       Divider()

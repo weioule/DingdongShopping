@@ -141,11 +141,14 @@ export namespace MyApp {
     //ClassifyModule
     static readonly classifyPage: string = 'pages/ClassifyPage';
     static readonly commodityDetailPage: string = 'pages/CommodityDetailPage';
+    static readonly rankingPage: string = 'pages/RankingPage';
+    static readonly commodityReviewPage: string = 'pages/CommodityReviewPage';
     //SearchModule
     static readonly popularSearchesPage: string = 'pages/PopularSearchesPage';
     static readonly searchListPage: string = 'pages/SearchListPage';
     //CartModule
     static readonly shoppingCartPage: string = 'pages/ShoppingCartPage';
+    static readonly couponPage: string = 'pages/CouponPage';
     static readonly confirmOrderPage: string = 'pages/ConfirmOrderPage';
     static readonly addAddressPage: string = 'pages/AddAddressPage';
     //UserModule
@@ -154,5 +157,6 @@ export namespace MyApp {
     static readonly messageCenterPage: string = 'pages/MessageCenterPage';
     static readonly greenCardPage: string = 'pages/GreenCardPage';
     static readonly orderListPage: string = 'pages/OrderListPage';
+    static readonly orderDetailPage: string = 'pages/OrderDetailPage';
   }
 }

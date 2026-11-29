@@ -9,6 +9,10 @@ export struct LeaderboardView {
   @Param data?: LeaderboardBean | undefined = undefined
   @Param index: number = 0
 
+  private openRankingPage(): void {
+    AppRouter.toRankingPage('', this.data?.name ?? '', this.data?.categoryId ?? '')
+  }
+
   build() {
     Column() {
       Row() {
@@ -41,6 +45,9 @@ export struct LeaderboardView {
             top: 5,
             right: 10,
             bottom: 4
+          })
+          .onClick(() => {
+            this.openRankingPage()
           })
 
       }.width('100%')
@@ -194,6 +201,9 @@ export struct LeaderboardView {
         .fontWeight(FontWeight.Medium)
         .visibility(this.index > 0 && (this.data?.list?.length ?? 0 > 6) ?
         Visibility.Visible : Visibility.None)
+        .onClick(() => {
+          this.openRankingPage()
+        })
 
     }
     .border({ radius: 15 })

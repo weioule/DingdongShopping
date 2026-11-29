@@ -17,6 +17,8 @@ export class HomeModel {
   declare homeInfo: (data: HomeInfoBean) => void
   rx_commodityList: Observable<ResultParams>
   declare commodityList: (data: ResultParams) => void
+  /** 首页 diversion + snapped 已占用的 commodityId，瀑布流所有页都要排除 */
+  private usedIds: Set<string> = new Set()
 
   constructor() {
     this.rx_homeInfo = new Observable<HomeInfoBean>((observer) => {
@@ -38,14 +40,32 @@ export class HomeModel {
 
       resolve('')
 
+      // 统一互斥链：diversion → snapped → commodityList，上游用了的商品下游都排除
+      let diversion = this.getDiversionBeanList()
+      this.usedIds = new Set()
+      // 1. diversion 的 4 个先占位
+      for (let i = 0; i < diversion.length; i++) {
+        for (let j = 0; j < diversion[i].length; j++) {
+          this.usedIds.add(diversion[i][j].commodityId)
+        }
+      }
+      // 2. snapped（今日疯抢）从剩余里取
+      let snapped = this.getSnappedList(all, this.usedIds)
+      for (let i = 0; i < snapped.length; i++) {
+        this.usedIds.add(snapped[i].commodityId)
+      }
+
+      let icons = this.toColumnFirstOrder(categoryList, 2)
+      let banners = this.pickRandomBanners(categoryList, icons)
+
       this.homeInfo({
         address: '上海市人民广场',
         msgCount: 88,
-        banners: categoryList.slice(0, 4), //顶部 Banner 只展示前 4 个分类
-        icons: this.toColumnFirstOrder(categoryList, 2),
-        diversion: this.getDiversionBeanList(),
-        snapped: this.getSnappedList(all),
-        commodityList: this.getCommodityPage(1, all)
+        banners: banners, //顶部 Banner 随机抽 7 个分类展示
+        icons: icons,
+        diversion: diversion,
+        snapped: snapped,
+        commodityList: this.getCommodityPage(1, all, this.usedIds)
       })
     })
   }
@@ -57,9 +77,9 @@ export class HomeModel {
       resolve('')
 
       this.commodityList({
-        list: this.getCommodityPage(pageNo, all),
+        list: this.getCommodityPage(pageNo, all, this.usedIds),
         currentPage: pageNo,
-        hasNextPage: pageNo * this.pageSize < all.length
+        hasNextPage: (pageNo - 1) * this.pageSize + this.pageSize < all.length - this.usedIds.size
       })
     })
   }
@@ -98,11 +118,20 @@ export class HomeModel {
     })
   }
 
-  /** 按页取商品：第一页顶部插入营销 Banner 卡片，其余全部来自商品仓库 */
-  private getCommodityPage(pageNo: number, all: Commodity[]): Commodity[] {
+  /** 按页取商品：排除上游 diversion + snapped 已用的，第一页顶部插入营销 Banner 卡片 */
+  private getCommodityPage(pageNo: number, all: Commodity[], excludeIds: Set<string> = new Set()): Commodity[] {
+    // 统一过滤：排除所有上游已占用的商品
+    let pool: Commodity[] = []
+    for (let i = 0; i < all.length; i++) {
+      if (!excludeIds.has(all[i].commodityId)) {
+        pool.push(all[i])
+      }
+    }
+
     let start = (pageNo - 1) * this.pageSize
-    let end = Math.min(start + this.pageSize, all.length)
-    let list: Commodity[] = all.slice(start, end)
+    let end = Math.min(start + this.pageSize, pool.length)
+    let list: Commodity[] = pool.slice(start, end)
+
     if (pageNo === 1) {
       let banner = new Commodity(8)
       let diversion = this.getDiversionBeanList()
@@ -112,16 +141,16 @@ export class HomeModel {
     return list
   }
 
-  /** 今日疯抢优先取带折扣标签的商品，不足 8 个时用其余商品补齐 */
-  private getSnappedList(all: Commodity[]): Commodity[] {
+  /** 今日疯抢优先取带折扣标签的商品，不足 8 个时用其余商品补齐；排除上游已用的 */
+  private getSnappedList(all: Commodity[], excludeIds: Set<string> = new Set()): Commodity[] {
     let result: Commodity[] = []
     for (let i = 0; i < all.length && result.length < 8; i++) {
-      if (all[i].discountTag.length > 0) {
+      if (all[i].discountTag.length > 0 && !excludeIds.has(all[i].commodityId)) {
         result.push(all[i])
       }
     }
     for (let i = 0; i < all.length && result.length < 8; i++) {
-      if (result.indexOf(all[i]) < 0) {
+      if (result.indexOf(all[i]) < 0 && !excludeIds.has(all[i].commodityId)) {
         result.push(all[i])
       }
     }
@@ -146,6 +175,43 @@ export class HomeModel {
     return result
   }
 
+  /**
+   * 顶部 Banner 从全部分类中随机抽 7 个展示。
+   * 优先排除 HomeIconsView 第一页露出的图标（2 行 Grid，按当前屏幕宽度约一屏露出 5 列 = 10 个），
+   * 若候选不足再退化为允许重叠，确保总能取到 7 个。
+   */
+  private pickRandomBanners(all: CategoryBean[], icons: CategoryBean[]): CategoryBean[] {
+    const target = 7
+    const firstPageCount = 10
+
+    // icons 按列优先填充，第一屏露出的是前 firstPageCount 个
+    let firstPageIds = new Set<string>()
+    for (let i = 0; i < Math.min(firstPageCount, icons.length); i++) {
+      firstPageIds.add(icons[i].categoryId)
+    }
+
+    let candidates: CategoryBean[] = []
+    for (let i = 0; i < all.length; i++) {
+      if (!firstPageIds.has(all[i].categoryId)) {
+        candidates.push(all[i])
+      }
+    }
+    // 候选不足时退化：允许与第一页图标重叠
+    if (candidates.length < target) {
+      candidates = all.slice()
+    }
+
+    // Fisher-Yates 洗牌后取前 target 个
+    let pool = candidates.slice()
+    for (let i = pool.length - 1; i > 0; i--) {
+      let j = Math.floor(Math.random() * (i + 1))
+      let tmp = pool[i]
+      pool[i] = pool[j]
+      pool[j] = tmp
+    }
+    return pool.slice(0, Math.min(target, pool.length))
+  }
+
   private getCategoryList() {
     let categoryList: CategoryBean[] = [];
     let seeds: CategorySeedItem[] = getFirstCategorySeeds()
@@ -160,15 +226,16 @@ export class HomeModel {
   }
 
   private getDiversionBeanList(): Commodity[][] {
-    let products = CommodityRepository.getBySeedIds(['winter_melon', 'shrimp', 'cherry_tomato', 'orange'])
+    // 营销位使用专属四张主图对应的 SKU：食材一组（春笋、皮皮虾）、水果一组（草莓、砂糖橘）
+    let products = CommodityRepository.getBySeedIds(['bamboo_shoot', 'mantis_shrimp', 'strawberry', 'sugar_orange'])
     return [
       [
-        this.createMarketingCommodity(products[0], '清淡爽口', '相聚好时光', '#fc741f'),
-        this.createMarketingCommodity(products[1], '虾肉弹嫩', '相聚好时光', '#fc741f')
+        this.createMarketingCommodity(products[0], '鲜嫩脆爽', '相聚好时光', '#fc741f'),
+        this.createMarketingCommodity(products[1], '膏满肉肥', '相聚好时光', '#fc741f')
       ],
       [
-        this.createMarketingCommodity(products[2], '皮薄多汁', '精选鲜果', '#dd312e'),
-        this.createMarketingCommodity(products[3], '甜蜜爆汁', '精选鲜果', '#dd312e')
+        this.createMarketingCommodity(products[2], '香甜多汁', '精选鲜果', '#dd312e'),
+        this.createMarketingCommodity(products[3], '皮薄清甜', '精选鲜果', '#dd312e')
       ]
     ]
   }

@@ -7,6 +7,13 @@ export class UserToolBean {
   action: string = '';
 }
 
+export class GreenBenefitBean {
+  id: string = '';
+  title: string = '';
+  subtitle: string = '';
+  type: number = 0;
+}
+
 export class MessageBean {
   title: string = '';
   subtitle: string = '暂无消息';
@@ -64,8 +71,28 @@ export namespace UserMockData {
   }
 
   export function getRecommendCommodities(page: number = 1): Commodity[] {
-    let start = Math.max(0, page - 1) * 6;
-    return CommodityRepository.getAll().slice(start, start + 6);
+    let start = Math.max(0, page - 1) * 20;
+    return CommodityRepository.getAll().slice(start, start + 20);
+  }
+
+  function greenBenefit(id: string, title: string, subtitle: string, type: number): GreenBenefitBean {
+    let item = new GreenBenefitBean();
+    item.id = id;
+    item.title = title;
+    item.subtitle = subtitle;
+    item.type = type;
+    return item;
+  }
+
+  export function getGreenBenefits(): GreenBenefitBean[] {
+    return [
+      greenBenefit('free_vegetables', '免费领菜', '36款可选', 0),
+      greenBenefit('member_coupon', '绿卡专享券', '限品类', 1),
+      greenBenefit('free_delivery', '免配送费', '省心送到家', 2),
+      greenBenefit('member_price', '绿卡专享价', '专享超值购', 3),
+      greenBenefit('lifestyle', '生活特权', '142款优质品牌', 4),
+      greenBenefit('opening_gift', '开卡礼', '送25元全场券', 5)
+    ];
   }
 
   function getOrderSnapshots(): Commodity[] {
@@ -84,8 +111,8 @@ export namespace UserMockData {
   /** 第一行工具：彩色图标，与设计图一致。 */
   export function getFirstTools(): UserToolBean[] {
     let list: UserToolBean[] = [];
-    list.push(tool('叮咚鱼塘', $r('app.media.ic_tool_fish'), '鱼塘'));
-    list.push(tool('叮咚榜单', $r('app.media.ic_tool_trophy'), '榜单'));
+    list.push(tool('会员鱼塘', $r('app.media.ic_tool_fish'), '鱼塘'));
+    list.push(tool('精选榜单', $r('app.media.ic_tool_trophy'), '榜单'));
     list.push(tool('入群领券', $r('app.media.ic_tool_group'), '入群'));
     list.push(tool('邀请有礼', $r('app.media.ic_tool_invite'), '邀请'));
     list.push(tool('助力领券', $r('app.media.ic_tool_ticket'), '助力'));
@@ -118,7 +145,7 @@ export namespace UserMockData {
     list.push(message('绿卡会员', $r('sys.symbol.crown'), '#16844A'));
     list.push(message('订阅消息', $r('sys.symbol.bookmark'), '#8979E8'));
     list.push(message('提醒消息', $r('sys.symbol.bell'), '#F5B82E'));
-    list.push(message('叮咚农场', $r('sys.symbol.house'), '#8B7CE6'));
+    list.push(message('我的农场', $r('sys.symbol.house'), '#8B7CE6'));
     list.push(message('客服消息', $r('sys.symbol.headphones'), '#42A9DF'));
     list.push(message('重要通知', $r('sys.symbol.star'), '#F6B91F'));
     list.push(message('骑手消息', $r('sys.symbol.message'), '#36BE60'));
@@ -156,8 +183,8 @@ export namespace UserMockData {
     orders.push(completed);
 
     let finished = new UserOrderBean();
-    finished.id = 'order_20260925';
-    finished.time = '2026-09-25 20:37:14';
+    finished.id = 'order_20260926';
+    finished.time = '2026-09-26 20:37:14';
     finished.status = '已完成';
     finished.amount = 56.19;
     finished.items.push(orderItem(products[3], 2));

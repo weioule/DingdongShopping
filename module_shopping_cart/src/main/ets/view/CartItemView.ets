@@ -2,11 +2,12 @@ import { CartItem } from 'module_base/src/main/ets/bean/CartBean';
 import { CartManager } from 'module_base/src/main/ets/common/CartManager';
 import { MoneyUtils } from 'module_base/src/main/ets/utils/MoneyUtils';
 import { QuantitySelector } from './QuantitySelector';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 
 /**
  * @author weioule
  * @date 2025-11-05
- * 购物车商品条目（叮咚买菜样式：圆角卡片 + 勾选框 + 图片角标 + 价格/数量）
+ * 购物车商品条目（项目样式：圆角卡片 + 勾选框 + 图片角标 + 价格/数量）
  */
 @Component
 export struct CartItemView {
@@ -53,7 +54,7 @@ export struct CartItemView {
         .margin({ right: 10 })
         .onClick(() => {
           // 编辑模式下也允许勾选（用于选择要删除/移入收藏的商品）
-          CartManager.toggleItemChecked(this.item.commodityId);
+          CartManager.toggleItemChecked(this.item.cartItemId);
         })
       }
 
@@ -105,12 +106,34 @@ export struct CartItemView {
         // 副标题（如：近半年买过3次）
         if (this.item.commoditySubName.length > 0) {
           Text(this.item.commoditySubName)
-            .fontSize(11)
+            .fontSize(12)
             .fontColor($r('[module_base].color.txt_color_999'))
             .margin({ top: 4 })
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
+        }
+
+        // 活鲜处理方式标签（如：宰杀处理）
+        if (this.item.isLiveFresh && this.item.processingOption.length > 0) {
+          Text('处理方式：' + this.item.processingOption)
+            .fontSize(11)
+            .fontColor('#019C2A')
+            .margin({ top: 3 })
+            .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+            .backgroundColor('#E5F7E8')
+            .borderRadius(4)
+        }
+
+        // 规格标签（如：8个 家庭装）——同商品不同规格各自独立，需显式区分
+        if (this.item.skuOption.length > 0) {
+          Text('规格：' + this.item.skuOption)
+            .fontSize(11)
+            .fontColor('#019C2A')
+            .margin({ top: 3 })
+            .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+            .backgroundColor('#E5F7E8')
+            .borderRadius(4)
         }
 
         // 降价提醒（如：比加入时降价¥1）
@@ -144,6 +167,10 @@ export struct CartItemView {
     .width('100%')
     .padding({ left: 12, right: 12, top: 12, bottom: 12 })
     .backgroundColor(Color.White)
+    // 整卡点击进入商详；勾选框、数量步进器自身消费点击，不受影响
+    .onClick(() => {
+      AppRouter.toCommodityDetailPage(this.item.commodityId);
+    })
   }
 
   /** 是否显示名称前缀红标签（如：品质之爱） */

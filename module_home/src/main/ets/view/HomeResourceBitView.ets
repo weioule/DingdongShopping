@@ -24,10 +24,10 @@ export struct HomeResourceBitView {
 
   aboutToAppear(): void {
     if ((this.homeInfo?.banners?.length ?? 0) > 0) {
-      this.totalHeight += 210
+      this.totalHeight += 200 // margin top 100 + List 高 100
     }
     if ((this.homeInfo?.icons?.length ?? 0) > 0) {
-      this.totalHeight += 208
+      this.totalHeight += 203
     }
     if ((this.homeInfo?.diversion?.length ?? 0) > 0) {
       this.totalHeight += Math.ceil((this.homeInfo?.diversion?.length ?? 0) / 2) * 100 +
@@ -49,7 +49,7 @@ export struct HomeResourceBitView {
       Column() {
         //高度：128
         Column() {
-          HomeAddressView({ address: this.homeInfo?.address, msgCount: this.homeInfo?.msgCount })
+          HomeAddressView()
 
           HomeSearchView({ popularSearches: this.popularSearches, scrollOffset: this.scrollOffset, type: 2 })
         }
@@ -63,7 +63,7 @@ export struct HomeResourceBitView {
           right: { anchor: '__container__', align: HorizontalAlign.End },
         })
 
-        //高度：110+100
+        //高度：100+100
         if ((this.homeInfo?.banners?.length ?? 0) > 0) {
           HomeBannersView({ banners: this.homeInfo?.banners })
             .id('banners')
@@ -74,7 +74,7 @@ export struct HomeResourceBitView {
             })
         }
 
-        //高度：170+5+15+5+8+5
+        //高度：170+5+10+5+8+5
         if ((this.homeInfo?.icons?.length ?? 0) > 0) {
           HomeIconsView({ icons: this.homeInfo?.icons })
             .id('icons')

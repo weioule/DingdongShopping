@@ -83,6 +83,10 @@ export struct PullToRefresh {
   private listOffsetNew?: number = 0;
   private value?: number = 0;
   private timer?: number;
+  /** 下拉回弹专用 timer，避免与上拉回弹相互 clearInterval 导致卡死 */
+  private refreshTimer?: number;
+  /** 上拉回弹专用 timer，避免与下拉回弹相互 clearInterval 导致卡死 */
+  private loadTimer?: number;
   private panOption: PanGestureOptions = new PanGestureOptions({ direction: PanDirection.Up | PanDirection.Down })
   @Event changeStateOutside: (state: number) => void = (state) => {
   }
@@ -103,8 +107,9 @@ export struct PullToRefresh {
         this.headerUI()
       }
       .width('100%')
-      .height(this.trYTop !== undefined ? this.trYTop : 0)
+      .height((this.trYTop !== undefined ? this.trYTop : 0) + this.refreshTopInset())
       .visibility(this.trYTop !== undefined && this.trYTop > 0 ? Visibility.Visible : Visibility.Hidden)
+      .clip(true)
       .backgroundColor(this.refreshConfigurator !== undefined ? this.refreshConfigurator.getRefreshBackgroundColor() :
         0)
 
@@ -116,7 +121,8 @@ export struct PullToRefresh {
       }
       .width('100%')
       .height((this.mHeightNumber !== undefined ? this.mHeightNumber : 0) -
-        (this.trYTop !== undefined ? this.trYTop : 0)
+        (this.trYTop !== undefined ? this.trYTop : 0) -
+        this.refreshTopInset()
         + (this.trYBottom !== undefined ? this.trYBottom : 0))
       //刷新与加载状态组件都是收起的时候才能滚动，避免滚动导致显示异常
       .enabled(this.trYTop == 0 && this.trYBottom == 0)
@@ -259,6 +265,18 @@ export struct PullToRefresh {
       .alignItems(VerticalAlign.Center)
       .backgroundColor(this.refreshConfigurator?.getLoadContentBgColor())
     }
+  }
+
+  /**
+   * 下拉动画顶部避让高度：沉浸式页面（首页/我的）内容延伸到状态栏下方，刷新动画会被状态栏挖孔遮挡。
+   * 按前 30vp 下拉距离线性渐入，避免起拉瞬间布局突跳；30vp 之后完全避让。
+   */
+  private refreshTopInset(): number {
+    const inset = this.refreshConfigurator !== undefined ? this.refreshConfigurator.getRefreshTopInset() : 0;
+    if (inset <= 0 || this.trYTop === undefined || this.trYTop <= 0) {
+      return 0;
+    }
+    return inset * Math.min(this.trYTop, 30) / 30;
   }
 
   private onActionUpdate(event: GestureEvent): void {
@@ -578,8 +596,8 @@ export struct PullToRefresh {
   }
 
   public closeRefresh(): void {
-    clearInterval(this.timer);
-    this.timer = setInterval(() => {
+    clearInterval(this.refreshTimer);
+    this.refreshTimer = setInterval(() => {
       if (this.trYTop !== undefined && this.trYTop > 0) {
         if (this.trYTop >= 3) {
           this.trYTop -= 3;
@@ -587,7 +605,7 @@ export struct PullToRefresh {
           this.trYTop = 0
         }
       } else {
-        clearInterval(this.timer);
+        clearInterval(this.refreshTimer);
         this.changeState(RefreshState.FREE);
         this.trYTop = 0;
         this.angle2 = 180;
@@ -598,8 +616,8 @@ export struct PullToRefresh {
   }
 
   public closeLoad(): void {
-    clearInterval(this.timer);
-    this.timer = setInterval(() => {
+    clearInterval(this.loadTimer);
+    this.loadTimer = setInterval(() => {
       if (this.trYBottom !== undefined && this.trYBottom < 0) {
         if (this.trYBottom <= -3) {
           this.trYBottom += 3;
@@ -607,7 +625,7 @@ export struct PullToRefresh {
           this.trYBottom = 0
         }
       } else {
-        clearInterval(this.timer);
+        clearInterval(this.loadTimer);
         this.changeState(RefreshState.FREE);
         this.trYBottom = 0;
         this.angle1 = 0;

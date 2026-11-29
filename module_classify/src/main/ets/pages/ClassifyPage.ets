@@ -7,6 +7,7 @@ import { StateLayout, StateType } from 'module_base/src/main/ets/view/Statelayou
 import { MyApp } from 'module_base/src/main/ets/common/Application';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/utils/StatusBarUtils';
+import { FlyToCartOverlay } from 'module_base/src/main/ets/view/FlyToCartOverlay';
 
 /**
  * @author weioule
@@ -31,6 +32,8 @@ export struct ClassifyPage {
   @State popularSearches: PopularSearchesBean[] = []
   @State firstClassify: Array<Classify> = new Array;
   @State firstStateLayout: StateType = StateType.normal
+  /** 页面是否在前台：后台时卸载 FlyToCartOverlay */
+  @State overlayActive: boolean = true
 
   refreshGridHeight() {
     if (this.firstClassify?.length > 0) {
@@ -61,11 +64,51 @@ export struct ClassifyPage {
     StatusBarUtils.setActivePage('classify');
     StatusBarUtils.setStatusBarContentColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK, '#00000000', 'classify');
 
+    //首次进入时页面尚未创建，收不到 10004 事件，读取首页暂存的待选中分类，由 getData 匹配下标
+    let pendingClassifyId: string | undefined = AppStorage.get<string>('pendingClassifyId')
+    if (pendingClassifyId != undefined && pendingClassifyId.length > 0) {
+      this.currentFirstClassifyId = pendingClassifyId
+      AppStorage.delete('pendingClassifyId')
+    }
+
     this.customShow()
     emitter.on('10001', (eventData: emitter.GenericEventData<number>) => {
       //上下拉刷新切换tab
       this.controller.changeIndex(eventData.data)
     })
+    emitter.on('10004', this.onSelectClassify)
+  }
+
+  aboutToDisappear(): void {
+    emitter.off('10004', this.onSelectClassify)
+  }
+
+  onPageShow(): void {
+    this.overlayActive = true;
+  }
+
+  onPageHide(): void {
+    this.overlayActive = false;
+  }
+
+  //首页分类入口跳转过来时，选中并展示指定的一级分类
+  private onSelectClassify = (eventData: emitter.GenericEventData<string>) => {
+    let classifyId: string = eventData.data ?? ''
+    if (classifyId.length == 0) {
+      return
+    }
+    //页面已创建时由本方法处理，清掉暂存值
+    AppStorage.delete('pendingClassifyId')
+
+    this.currentFirstClassifyId = classifyId
+    for (let i = 0; i < this.firstClassify.length; i++) {
+      if (this.firstClassify[i].classifyId == classifyId) {
+        this.currentFirstClassifyIndex = i
+        this.controller.changeIndex(i)
+        this.listScroller.scrollToIndex(i, true, ScrollAlign.CENTER)
+        break
+      }
+    }
   }
 
   customShow() {
@@ -126,7 +169,8 @@ export struct ClassifyPage {
   }
 
   build() {
-    RelativeContainer() {
+    Stack() {
+      RelativeContainer() {
       Column() {
         SearchInput({ popularSearches: this.popularSearches, showSearchIcon: true })
       }
@@ -312,13 +356,21 @@ export struct ClassifyPage {
         bottom: { anchor: '__container__', align: VerticalAlign.Bottom }
       })
 
-    }.onVisibleAreaChange([0.0, 1.0], (isVisible: boolean, _currentRatio: number) => {
-      if (!isVisible) {
-        //页面不可见关闭弹框
-        this.moveGridHeight = 0
-        this.isOpen = false
+      }.onVisibleAreaChange([0.0, 1.0], (isVisible: boolean, _currentRatio: number) => {
+        if (!isVisible) {
+          //页面不可见关闭弹框
+          this.moveGridHeight = 0
+          this.isOpen = false
+        }
+      })
+
+      // 抛物线飞入购物车动画覆盖层（Z 轴最高，全屏透明）
+      if (this.overlayActive) {
+        FlyToCartOverlay()
       }
-    })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   //使用动画实现下拉弹框

@@ -7,6 +7,7 @@ import { MyApp } from '../common/Application';
  */
 export namespace PreferencesKey {
   export const searchRecordsLocallyKey: string = "search_records_locally"; //本地搜索记录
+  export const orderSearchRecordsLocallyKey: string = "order_search_records_locally"; //我的订单本地搜索记录
 }
 
 type BasicType = null | number | string | boolean;

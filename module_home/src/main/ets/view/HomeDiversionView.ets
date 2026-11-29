@@ -2,10 +2,10 @@ import { RefreshState } from 'module_base/src/main/ets/refresh/MyPullToRefresh';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
 import { MyApp } from 'module_base/src/main/ets/common/Application';
-import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 
 /**
- * 这个模块的效果感觉叮咚买菜（ios端）应该是使用gif图片实现的，移动端实现比较繁琐一点
+ * 这个模块的效果参考同类买菜 App（iOS 端），应为使用 gif 图片实现，移动端实现比较繁琐一点
  * @author weioule
  * @date 2025-10-12
  */
@@ -90,8 +90,8 @@ export struct HomeDiversionView {
                   top: { anchor: 'discountTag', align: VerticalAlign.Bottom }
                 })
 
-              //蒙层：由左半幅扩为整幅。右半区只留一层淡同色，用来勾出卡片轮廓，
-              //又不会遮住右边的商品图。宽度变成整幅后四个角都要圆角，与卡片 borderRadius(10) 对齐。
+              //蒙层：只覆盖左半幅的文字区，右半幅完全透明，露出商品图原色。
+              //高度从 discountTag 下方开始，四个角按卡片 borderRadius(10) 收圆。
               Text()
                 .borderRadius({ topLeft: 10, bottomLeft: 10, bottomRight: 10 })
                 .height('calc(100% - 20vp)')
@@ -198,7 +198,9 @@ export struct HomeDiversionView {
             .borderRadius(10)
             .width((MyApp.Size.screenWidth - 30) / 2)
             .onClick(() => {
-              ToastUtil.show(commodity[this.currentIndexArray[index] % commodity.length].commodityName)
+              //跳转到当前展示商品的详情页
+              AppRouter.toCommodityDetailPage(
+                commodity[this.currentIndexArray[index] % commodity.length].commodityId)
             })
           }
 
@@ -278,18 +280,17 @@ export struct HomeDiversionView {
     })
   }
 
-  // 蒙层渐变：蒙层覆盖整幅卡片宽度，把原半幅渐变的 4 个色标位置整体压进左半区 [0, 0.5]，
-  // 左半观感与原设计一致；右半区补一段 20% → 10% 的同色淡渐变，用来显现卡片轮廓又不遮住商品。
+  // 蒙层渐变：渐变色标全部压缩在左半区 [0, 0.5]，右半区 [0.5, 1] 保持全透明，
+  // 保证左半文字区可读的同时，右半幅商品图不被任何同色蒙层覆盖。
   // 顶部 discountTag 下层背景与下方蒙层共用本方法，保证两片渐变水平分布一致、接缝不可见。
-  // 浓淡只调 #33 / #1A 这两个 alpha 字节。
   private maskGradientColors(color: string): Array<[ResourceColor, number]> {
     color = color.substring(1) // 去掉#号
     return [
       [`#${color}`, 0.05],
       [`#99${color}`, 0.25],
       [`#55${color}`, 0.45],
-      [`#33${color}`, 0.5],
-      [`#1A${color}`, 1.0]
+      [`#00${color}`, 0.5],
+      [`#00${color}`, 1.0]
     ]
   }
 }

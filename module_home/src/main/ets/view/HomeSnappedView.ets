@@ -1,6 +1,7 @@
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 import { RefreshState } from 'module_base/src/main/ets/refresh/MyPullToRefresh';
 import { Commodity } from 'module_base/src/main/ets/bean/ClassifyBean';
+import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 
 /**
  * @author weioule
@@ -22,7 +23,7 @@ export struct HomeSnappedView {
   build() {
     Column() {
       RelativeContainer() {
-        //叮咚买菜这里使用图片实现
+        //同类买菜 App 这里使用图片实现
         Text('今日疯抢')
           .fontSize(20)
           .id('snapped')
@@ -130,6 +131,9 @@ export struct HomeSnappedView {
               .margin({
                 left: index === 0 ? 16 : 8,
                 right: index === (this.snapped?.length ?? 0) - 1 ? 16 : 8
+              })
+              .onClick(() => {
+                AppRouter.toCommodityDetailPage(item.commodityId);
               })
             }
           })

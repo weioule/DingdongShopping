@@ -17,3 +17,16 @@
 **/.codegenie/
 **/oh_modules/
 .trae/
+
+# 本地预览缓存
+**/.preview/
+
+# 本地临时文件
+/.tmp_detail/
+/.backup_cart_anim/
+
+# 本地历史文档
+/docs/changelog/
+
+# 本地草稿
+/docs/architecture/ai-search.md

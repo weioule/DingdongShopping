@@ -94,7 +94,7 @@ export class AiLlmClient {
   /** 把商品池写进系统提示，模型只能从真实商品中选择 */
   private buildSystemPrompt(): string {
     let lines: string[] = [
-      '你是叮咚买菜的 AI 饮食管家，根据用户的人数、预算、口味和家里已有食材推荐菜谱，并给出可直接购买的食材清单。',
+      '你是咚咚买菜的 AI 饮食管家，根据用户的人数、预算、口味和家里已有食材推荐菜谱，并给出可直接购买的食材清单。',
       '只能从下面的商品池中选择，commodityId 必须原样返回，禁止编造商品或价格：',
       'commodityId|商品名|规格|单价'
     ];

@@ -33,7 +33,7 @@ export struct QuantitySelector {
       .alignContent(Alignment.Center)
       .onClick(() => {
         if (this.item.quantity > 1) {
-          CartManager.decreaseQuantity(this.item.commodityId);
+          CartManager.decreaseQuantity(this.item.cartItemId);
         } else {
           // 数量为1，弹出确认删除对话框
           this.showDeleteConfirm();
@@ -64,7 +64,7 @@ export struct QuantitySelector {
       })
       .alignContent(Alignment.Center)
       .onClick(() => {
-        CartManager.increaseQuantity(this.item.commodityId);
+        CartManager.increaseQuantity(this.item.cartItemId);
       })
     }
     .height(28)
@@ -89,7 +89,7 @@ export struct QuantitySelector {
       ]
     }).then((result) => {
       if (result.index === 0) {
-        CartManager.removeCommodity(this.item.commodityId);
+        CartManager.removeCartItem(this.item.cartItemId);
       }
     });
   }

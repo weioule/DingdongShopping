@@ -25,6 +25,18 @@
       "value": "#EAF8EE"
     },
     {
+      "name": "ai_user_bubble",
+      "value": "#F0ECFB"
+    },
+    {
+      "name": "ai_purple",
+      "value": "#7A5BFF"
+    },
+    {
+      "name": "ai_quiz_pink",
+      "value": "#FF5A8A"
+    },
+    {
       "name": "txt_color",
       "value": "#333333"
     },

@@ -1,6 +1,19 @@
 {
   "app": {
     "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/weioule/.ohos/config/default_DingdongShopping_F5ktHPH9tIOEwA7KXeEy8J7S0Mw8OsTWbxRX8e43MC4=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B5F133A084C74C371A8AF2CCC89209C3B6E2345E8CCF07002617D88B70462B855DE56BF48B00C94",
+          "profile": "/Users/weioule/.ohos/config/default_DingdongShopping_F5ktHPH9tIOEwA7KXeEy8J7S0Mw8OsTWbxRX8e43MC4=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/weioule/.ohos/config/default_DingdongShopping_F5ktHPH9tIOEwA7KXeEy8J7S0Mw8OsTWbxRX8e43MC4=.p12",
+          "storePassword": "0000001B41F8CD750E584AF2A4CADFD3A6A3F853FCD336659347D148C238C3E9F70CBDE00384F61EA5880E"
+        }
+      }
     ],
     "products": [
       {

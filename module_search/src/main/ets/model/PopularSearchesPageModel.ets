@@ -120,7 +120,8 @@ export class PopularSearchesPageModel {
       for (let i = 0; i < 4; i++) {
         let bean = new LeaderboardBean()
         bean.name =
-          i == 0 ? '咚咚热搜' : 1 == i ? '6月时令水果榜' : 2 == i ? '附近人都在买' : '6月时令蔬菜榜'
+          i == 0 ? '热门搜索' : 1 == i ? '6月时令水果榜' : 2 == i ? '附近人都在买' : '6月时令蔬菜榜'
+        bean.categoryId = i == 1 ? 'fruit' : (i == 3 ? 'vegetable' : '')
 
         let source: Commodity[] = i == 1 ? CommodityRepository.getByCategoryId('fruit') :
           i == 3 ? CommodityRepository.getByCategoryId('vegetable') : CommodityRepository.getAll();

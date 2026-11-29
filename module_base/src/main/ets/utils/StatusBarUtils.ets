@@ -10,6 +10,12 @@ export enum StatusBarContentColor {
   BLACK = 'black'
 }
 
+/** 页面最后一次生效的状态栏样式，供返回时恢复 */
+interface PageStatusBarStyle {
+  contentColor: StatusBarContentColor;
+  backgroundColor: string;
+}
+
 /**
  * 状态栏工具类
  * @author weioule
@@ -19,6 +25,8 @@ export class StatusBarUtils {
   private static readonly TAG: string = 'StatusBarUtils';
   /** 当前活跃页面标识，只有匹配才执行状态栏设置，防止旧页面回调污染 */
   private static activePage: string = '';
+  /** 各页面最后一次成功生效的状态栏样式，页面 onPageShow 时用于恢复 */
+  private static readonly pageStyles: Map<string, PageStatusBarStyle> = new Map<string, PageStatusBarStyle>();
 
   /**
    * 获取窗口实例
@@ -138,11 +146,33 @@ export class StatusBarUtils {
       };
 
       await windowClass.setWindowSystemBarProperties(systemBarProperties);
+      // 记录该页面最后一次生效的样式，从子页面返回时可用 restorePageStatusBar 还原
+      if (pageTag !== '') {
+        StatusBarUtils.pageStyles.set(pageTag, {
+          contentColor: contentColor,
+          backgroundColor: backgroundColor
+        });
+      }
       console.info(`${StatusBarUtils.TAG}: setStatusBarContentColor success, color: ${contentColor}`);
     } catch (error) {
       const businessError = error as BusinessError;
       console.error(`${StatusBarUtils.TAG}: setStatusBarContentColor failed, code: ${businessError.code}, message: ${businessError.message}`);
     }
+  }
+
+  /**
+   * 恢复到指定页面最后一次生效的状态栏样式（并标记为活跃页面）。
+   * 用于从详情页、评价页等 router 子页面返回时，消除子页面留下的白底状态栏。
+   * @param context UIAbilityContext
+   * @param pageTag 页面标识，如 'home'、'commodityDetail'
+   */
+  static restorePageStatusBar(context: common.UIAbilityContext, pageTag: string): void {
+    StatusBarUtils.setActivePage(pageTag);
+    const style = StatusBarUtils.pageStyles.get(pageTag);
+    if (style == undefined) {
+      return;
+    }
+    StatusBarUtils.setStatusBarContentColor(context, style.contentColor, style.backgroundColor, pageTag);
   }
 
   /**

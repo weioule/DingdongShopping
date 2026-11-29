@@ -1,6 +1,8 @@
 import { AppRouter } from 'module_base/src/main/ets/common/AppRouter';
 import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
 import { ColorUtils } from 'module_base/src/main/ets/utils/ColorUtils';
+import { ScanUtil } from 'module_base/src/main/ets/utils/ScanUtil';
+import { VoiceSearchUtil } from 'module_base/src/main/ets/utils/VoiceSearchUtil';
 import { SearchInput } from 'module_classify/src/main/ets/view/SearchInput';
 import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearchesBean';
 
@@ -25,7 +27,10 @@ export struct SearchBoxView {
           left: 10, right: 10
         })
         .onClick(async () => {
-          ToastUtil.show("扫一扫")
+          await ScanUtil.startScan((result: string) => {
+            // 扫码结果作为搜索关键字，跳转搜索结果页
+            AppRouter.toSearchListPage(result);
+          });
         })
 
       Line()
@@ -43,7 +48,10 @@ export struct SearchBoxView {
         .objectFit(ImageFit.Cover)
         .margin({ left: 5, right: 10 })
         .onClick(async () => {
-          ToastUtil.show("语音录入")
+          await VoiceSearchUtil.startVoiceSearch((result: string) => {
+            // 语音识别结果作为搜索关键字，跳转搜索结果页（与扫码链路一致）
+            AppRouter.toSearchListPage(result);
+          });
         })
 
       Text('搜索')

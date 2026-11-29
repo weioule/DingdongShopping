@@ -54,6 +54,8 @@
 
 `AddCartButtonView` 通过 `@StorageProp('cartInfo')` 获取新状态，再调用 `getCommodityQuantity(cartInfo, commodity)` 显示角标。不要在按钮组件内另存一份数量作为真实数据源。
 
+页面底栏的购物车总件数角标同理：必须使用 `CartManager.getTotalQuantity(this.cartInfo)` 读取页面自己的 `@StorageProp('cartInfo')`，不要直接调用 `CartManager.getTotalCount()`。后者内部读取 AppStorage，不属于组件的响应式依赖；页面里声明了 `@StorageProp` 却没在 `build` 中读取时，加购后角标不会刷新，表现为「点击加入购物车没反应」。
+
 AI 食材清单的批量加购调用 `CartManager.addCommodities(commodities)`。批量入口逐项执行与单商品相同的 ID 匹配、数量累加和勾选逻辑，最后只执行一次 `refreshAllChecked()`、`saveAndNotify()` 和 Preferences 持久化；`addCommodity()` 内部也复用该入口。
 
 ## 修改与刷新规则
@@ -90,6 +92,35 @@ AI 食材清单的批量加购调用 `CartManager.addCommodities(commodities)`�
 
 页面还包含地址栏、会员开卡、换购、失效商品、推荐列表、优惠券和凑单助手。修改布局时注意开卡栏吸顶、状态栏颜色和底部提示条的互斥关系。
 
+### 推荐列表与加购后的保留规则
+
+购物车页底部「更多商品」推荐区（`CommodityWaterfallView` + `CartMockData.getRecommendCommodities`）历史上会在加购后立即调用 `refreshNonCartLists()`，把已在购物车的商品从推荐列表中排除，导致「点完加车商品就消失」。
+
+2026-11-22 起改为：**加购后推荐列表不刷新，商品保留原地**。原因：同一页面已支持多列表展示重复商品（加车抛物线动画按 `commodityId` 从 `fly_src_x/y/w/h` 取坐标，不再因页面内重复商品错乱），加购后保留商品更符合用户预期。
+
+`refreshNonCartLists()` 只在以下时机调用：
+
+1. `aboutToAppear`：首次进入购物车页，拉一批排除购物车已有的推荐。
+2. `doRefresh`：用户下拉刷新，重新拉一批不重复的推荐。
+
+`onCartInfoChanged` 和 `onPageShow` 不再调用它。上拉加载更多（`doLoadMore`）只是按当前 `cartExcludeIds()` 追加下一页，不会从已有列表中删除已加购的商品。
+
+凑单页（`CouponPage`）、凑单助手弹层（`CouponSheetView`）、换购弹层（`ExchangeSheetView`）本身就没有 `@Watch('onCartInfoChanged')`，加购后不会从列表移除商品，保持不变。
+
+## 凑单促销商品页
+
+主页面：`module_shopping_cart/src/main/ets/pages/CouponPage.ets`，统一入口 `AppRouter.toCouponPage(source)`。
+
+- 购物车三处「去凑单 >」（全场换购头部、已选商品换购分组头部、底部凑单助手）与优惠券「去凑单 ›」全部进入该页面，不再弹独立弹框。
+- `source = 'fruit'`（全场换购）展示水果鲜花 / 粮油调味 / 酒水饮料 / 休闲零食；其余入口走默认 `'fresh'`，展示蔬菜豆制品 / 肉禽蛋 / 水产海鲜。
+- 商品列表直接复用 `CommodityWaterfallView`（与「我的」页、购物车推荐区同一套双列卡片），距离、加购、商详跳转都由公共组件负责。
+- 搜索、分类、价格区间、综合/价格排序统一作用于 `allItems` 后派生展示列表；分类三横线浮层与横向分类栏共用 `selectedCategory`。
+- 列表支持下拉刷新与上拉加载更多，复用 `PullToRefresh`；分页数据由 `CartMockData.getCouponItems(source, page)` 提供，加载更多时保持滚动位置，刷新回到第一页。
+- 换购提示条「去换购 ›」打开 `ExchangeSheetView` 选择换购商品弹层（综合 / 价格 / 折扣排序；「价格」支持 ▲ 升序 / ▼ 降序切换、单选加购、已选择 n/10件、「去凑单」进购物车），商品来自 `CartMockData.getExchangeSheetItems()`；每行右侧复用统一加购图标 `app.media.ic_add_cart`；弹层由页面内 `ExchangeOverlay`（蒙层 + 底部白色圆角层）实现。
+- 状态栏与购物车页一致：`onPageShow` 设为透明背景（`#00000000`）+ 深色图标，白色由页面内状态栏占位 `Column` 覆盖。不要设成白底，否则弹层蒙层只能压暗页面内容，状态栏会留一条不被压暗的高亮白边。
+- 顶部购物车入口复用公共 `CartEntryView`（`module_base`），不要再用 `SymbolGlyph(sys.symbol.cart)` 自绘，图标、角标、跳转与我的 / 订单列表 / 绿卡页保持一致。
+- 换购弹层列表的加购图标必须与公共 `AddCartButtonView` 同形：27vp 图标 + `borderRadius(30)` 裁成圆形；漏掉圆角会显示成绿色圆角方块，与其他页面不一致。
+
 ## 限量赠品规则
 
 - 选中金额不足 59 元时不展示小葱赠品。
@@ -111,7 +142,15 @@ AI 食材清单的批量加购调用 `CartManager.addCommodities(commodities)`�
 4. 费用明细、支付方式和安心保障。
 5. 收货备注与底部支付栏。
 
-地址吸顶通过滚动偏移判断；吸顶后标题切换为地址。送达时间不是固定 Mock 文案，而是根据当前时间生成。
+地址吸顶通过滚动偏移判断；吸顶后标题切换为地址。送达时间不是固定 Mock 文案，而是根据当前时间生成；未选择时显示绿色占位「请选择送达时间」。
+
+商品缩略图区（`DeliveryCard`）：
+
+- 缩略图 44vp，最多展示 5 个，其余在商品清单弹框中查看。
+- `isLiveFresh` 商品在图片**左上角**显示蓝色「鲜活」角标，右下角显示红字白底 `xN` 数量胶囊。
+- 整行可点击打开 `ItemsSheet` 商品清单弹框；弹框为**单一白色大背景，无条目间分割线**（去掉每条独立白卡、灰底与列表分隔线；标题下保留一条细分隔线），顶部小圆角（16vp），含鲜活角标、重量/单价/数量（数量值红色）与小计/划线原价。弹层用 `bindContentCover` 自绘白色圆角面板（`bindSheet` 不支持自定义圆角），**遮罩与面板动画分离**：遮罩层只做 `opacity` 淡入（位置固定全屏、不位移），面板层单独 `translateY` 从底部滑入，避免半透明遮罩跟着面板一起滑出；挂载在缩略图行 `Row` 上（绑到根 `Stack` 真机不弹出），遮罩区可点关闭。
+- 含鲜活商品时额外展示「含不可退换商品」标签与冷链提示条；判断统一走 `hasLiveFresh()`。
+
 
 ## 地址与收货备注
 

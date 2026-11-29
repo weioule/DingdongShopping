@@ -3,6 +3,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { MyApp } from 'module_base/src/main/ets/common/Application';
 import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/utils/StatusBarUtils';
 import { ToastUtil } from 'module_base/src/main/ets/utils/ToastUtil';
+import { AddressManager } from 'module_base/src/main/ets/common/AddressManager';
 import { AddressBean, CartMockData } from '../bean/MockData';
 
 /**
@@ -26,6 +27,9 @@ export struct AddAddressPage {
   @State remark: string = '';
   @State setDefault: boolean = false;
   @State showRemarkSheet: boolean = false;
+  /** 自建弹层状态：蒙层全屏淡入不位移，白面板单独从底部上滑 */
+  @State maskOpacity: number = 0;
+  @State panelOffset: number = 800;
   private tags: string[] = ['家', '公司', '父母家'];
 
   aboutToAppear(): void {
@@ -115,7 +119,7 @@ export struct AddAddressPage {
     }
     let list = AppStorage.get('addressList') as AddressBean[];
     if (!list) {
-      list = CartMockData.getMockAddresses();
+      list = AddressManager.getList();
     }
     let bean = new AddressBean();
     bean.id = 'addr_new_' + list.length;
@@ -131,7 +135,11 @@ export struct AddAddressPage {
       bean.isDefault = true;
     }
     list.push(bean);
-    AppStorage.setOrCreate('addressList', list);
+    AddressManager.setList(list);
+    // 若勾选「设为默认」则把新地址同步为当前选中地址，首页与确认订单页同步刷新
+    if (this.setDefault) {
+      AddressManager.select(bean);
+    }
     ToastUtil.show('保存成功');
     router.back();
   }
@@ -177,7 +185,8 @@ export struct AddAddressPage {
               TextArea({ text: $$this.pasteText, placeholder: '粘贴文本，将自动识别您的收货地址' })
                 .width('100%')
                 .height(88)
-                .fontSize(13)
+                .fontSize(14)
+                .placeholderFont({ size: 14 })
                 .placeholderColor($r('[module_base].color.txt_color_999'))
                 .backgroundColor($r('[module_base].color.white_f6'))
                 .borderRadius(8)
@@ -308,7 +317,9 @@ export struct AddAddressPage {
                 .backgroundColor(Color.Transparent)
                 .layoutWeight(1)
                 .constraintSize({ minHeight: 28 })
-              Text('>').fontSize(16).fontColor($r('[module_base].color.txt_color_999'))
+              Image($r('app.media.ic_arrow_right_gray'))
+                .width(16)
+                .height(16)
             }
             .width('100%')
             .padding({ top: 4, bottom: 4 })
@@ -380,7 +391,9 @@ export struct AddAddressPage {
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
-              Text('>').fontSize(16).fontColor($r('[module_base].color.txt_color_999'))
+              Image($r('app.media.ic_arrow_right_gray'))
+                .width(16)
+                .height(16)
             }
             .width('100%')
             .padding({ top: 4, bottom: 4 })
@@ -399,9 +412,9 @@ export struct AddAddressPage {
           .margin({ left: 10, right: 10, top: 12 })
           .backgroundColor(Color.White)
           .borderRadius(12)
-          .bindSheet($$this.showRemarkSheet, this.RemarkInputSheet(), {
-            height: SheetSize.FIT_CONTENT,
-            showClose: false
+          .bindContentCover($$this.showRemarkSheet, this.RemarkInputSheet(), {
+            modalTransition: ModalTransition.NONE,
+            backgroundColor: Color.Transparent
           })
 
           // ④ 卡片3：设为默认地址
@@ -465,65 +478,105 @@ export struct AddAddressPage {
     .backgroundColor($r('[module_base].color.bg_color'))
   }
 
-  /** 收货备注输入半模态 */
+  /** 收货备注输入半模态。外层 Stack 分层：蒙层全屏淡入不位移，白面板单独从底部上滑，顶部圆角16 */
   @Builder
   RemarkInputSheet() {
-    Column() {
-      Row() {
-        Blank()
-        Text('收货备注')
-          .fontSize(16)
-          .fontColor($r('[module_base].color.txt_color'))
-          .fontWeight(FontWeight.Medium)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-        Text('✕')
-          .fontSize(16)
-          .fontColor($r('[module_base].color.txt_color_999'))
-          .onClick(() => {
-            this.showRemarkSheet = false;
-          })
+    Stack({ alignContent: Alignment.Bottom }) {
+      // 遮罩：全屏固定，只做透明度淡入（不位移），点击关闭
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('rgba(0,0,0,0.3)')
+        .opacity(this.maskOpacity)
+        .onClick(() => {
+          this.closeRemarkSheet();
+        })
+
+      // 白色面板：顶部圆角16，内容高度自适应，单独从底部滑入
+      Column() {
+        Row() {
+          Blank()
+          Text('收货备注')
+            .fontSize(16)
+            .fontColor($r('[module_base].color.txt_color'))
+            .fontWeight(FontWeight.Medium)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+          Text('✕')
+            .fontSize(16)
+            .fontColor($r('[module_base].color.txt_color_999'))
+            .onClick(() => {
+              this.closeRemarkSheet();
+            })
+        }
+        .width('100%')
+        .padding({
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: 8
+        })
+
+        TextArea({ text: $$this.remark, placeholder: '可以设置该地址的收货备注，如：放前台/放门口' })
+          .width('100%')
+          .height(120)
+          .fontSize(14)
+          .placeholderColor($r('[module_base].color.txt_color_999'))
+          .backgroundColor($r('[module_base].color.white_f6'))
+          .borderRadius(8)
+          .padding(12)
+          .margin({ left: 16, right: 16 })
+
+        Stack() {
+          Text('保存')
+            .fontSize(16)
+            .fontColor(Color.White)
+            .fontWeight(FontWeight.Medium)
+        }
+        .width('80%')
+        .height(44)
+        .borderRadius(22)
+        .linearGradient({
+          angle: 90,
+          colors: [
+            ['#01c335', 0.0],
+            ['#019c2a', 1.0],
+          ]
+        })
+        .margin({ top: 20, bottom: 20 })
+        .onClick(() => {
+          this.closeRemarkSheet();
+        })
       }
       .width('100%')
-      .padding({
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 8
-      })
-
-      TextArea({ text: $$this.remark, placeholder: '可以设置该地址的收货备注，如：放前台/放门口' })
-        .width('100%')
-        .height(120)
-        .fontSize(14)
-        .placeholderColor($r('[module_base].color.txt_color_999'))
-        .backgroundColor($r('[module_base].color.white_f6'))
-        .borderRadius(8)
-        .padding(12)
-        .margin({ left: 16, right: 16 })
-
-      Stack() {
-        Text('保存')
-          .fontSize(16)
-          .fontColor(Color.White)
-          .fontWeight(FontWeight.Medium)
-      }
-      .width('80%')
-      .height(44)
-      .borderRadius(22)
-      .linearGradient({
-        angle: 90,
-        colors: [
-          ['#01c335', 0.0],
-          ['#019c2a', 1.0],
-        ]
-      })
-      .margin({ top: 20, bottom: 20 })
-      .onClick(() => {
-        this.showRemarkSheet = false;
-      })
+      .backgroundColor(Color.White)
+      .borderRadius({ topLeft: 16, topRight: 16 })
+      .clip(true)
+      .translate({ y: this.panelOffset })
     }
     .width('100%')
-    .backgroundColor(Color.White)
+    .height('100%')
+    .onAppear(() => {
+      this.maskOpacity = 0;
+      this.panelOffset = MyApp.Size.screenHeight;
+      animateTo({ duration: 260, curve: Curve.EaseOut }, () => {
+        this.maskOpacity = 1;
+        this.panelOffset = 0;
+      });
+    })
+  }
+
+  /** 关闭备注弹层：蒙层淡出、面板下滑，动画结束后销毁 */
+  private closeRemarkSheet(): void {
+    animateTo({
+      duration: 200,
+      curve: Curve.EaseIn,
+      onFinish: () => {
+        this.showRemarkSheet = false;
+      }
+    }, () => {
+      this.maskOpacity = 0;
+      this.panelOffset = MyApp.Size.screenHeight;
+    });
   }
 }

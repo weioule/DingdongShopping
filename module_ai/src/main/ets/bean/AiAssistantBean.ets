@@ -88,6 +88,12 @@ export class AiChatMessage {
   /** 是否处于“AI 正在思考”的占位消息 */
   typing: boolean = false;
   recommendation: AiRecommendation | null = null;
+  /** 消息附带的商品卡（欢迎语、商品问答使用） */
+  commodity: Commodity | null = null;
+  /** 追问建议，点击直接发送 */
+  quickQuestions: string[] = [];
+  /** 趣味答题题目，非空时展示答题卡和「换一批」 */
+  quizQuestion: string = '';
 
   clone(): AiChatMessage {
     let message = new AiChatMessage();
@@ -96,6 +102,17 @@ export class AiChatMessage {
     message.content = this.content;
     message.typing = this.typing;
     message.recommendation = this.recommendation === null ? null : this.recommendation.clone();
+    message.commodity = this.commodity;
+    message.quickQuestions = this.quickQuestions.slice();
+    message.quizQuestion = this.quizQuestion;
     return message;
   }
+}
+
+/** 助手一次回复的完整结果：文字回答 + 可选菜谱 + 可选商品卡 + 追问建议 */
+export class AiReply {
+  content: string = '';
+  recommendation: AiRecommendation | null = null;
+  commodity: Commodity | null = null;
+  quickQuestions: string[] = [];
 }

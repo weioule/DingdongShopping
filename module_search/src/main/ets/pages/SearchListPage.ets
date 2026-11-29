@@ -12,6 +12,10 @@ import { PopularSearchesBean } from 'module_base/src/main/ets/bean/PopularSearch
 import { PullToRefresh, RefreshState } from 'module_base/src/main/ets/refresh/MyPullToRefresh';
 import { StatusBarContentColor, StatusBarUtils } from 'module_base/src/main/ets/utils/StatusBarUtils';
 import { PullToRefreshConfigurator } from 'module_base/src/main/ets/refresh/MyPullToRefreshConfigurator';
+import { FlyToCartOverlay } from 'module_base/src/main/ets/view/FlyToCartOverlay';
+import { CartEntryView } from 'module_base/src/main/ets/view/CartEntryView';
+import { LiveFreshSheetOverlay } from 'module_base/src/main/ets/view/LiveFreshSheetOverlay';
+import { SkuSelectOverlay } from 'module_base/src/main/ets/view/SkuSelectOverlay';
 
 export interface PARAMS {
   keyword: string;
@@ -33,13 +37,12 @@ export interface ResultParams {
 @Component
 export struct SearchListPage {
   private pageNo: number = 1
-  private pageSize: number = 10
+  private pageSize: number = 20
   private textScroller: Scroller = new Scroller()
   private imageScroller: Scroller = new Scroller()
   private contentListScroller: Scroller = new Scroller()
   private outsideListScroller: Scroller = new Scroller()
   private refreshConfigurator: PullToRefreshConfigurator = MyApp.Refresh.configurator()
-  @State cartNum: number = 99
   @State lastIndex: number = 0
   @State folded: boolean = false
   @State classifyId: string = ''
@@ -60,6 +63,10 @@ export struct SearchListPage {
   @State priceSortType: number = 0 //-1:降序  0:默认不排序  1:升序
   @State keyword: string = (router.getParams() as PARAMS).keyword
   @State dataSource: BaseDataSource<Commodity> = new BaseDataSource<Commodity>()
+  /** 页面是否可见：不可见时卸载全局弹层，避免后台页面同时响应 emitter 出现重复弹框 */
+  @State overlayActive: boolean = true
+  /** 是否已经追加过「我是有底线的」尾部提示，避免分页到底时重复追加 */
+  @State hasFooterLine: boolean = false
 
   aboutToAppear(): void {
     StatusBarUtils.setStatusBarTextColor(MyApp.AppUtil.context, StatusBarContentColor.BLACK);
@@ -73,6 +80,7 @@ export struct SearchListPage {
         //刷新清空数据与布局配置
         this.dataSource.clear()
         this.installGuessYouLikeTitleIndex = -1
+        this.hasFooterLine = false
         this.sections.splice(0, this.sections.length())
 
         //添加商品列表顶部的空组件以实现外边距,通过SectionOptions设置margin也可以实现，但跟着下拉刷新组件一起使用时，下拉放手后顶部的外边距没有了，故使用空条目的形式实现
@@ -136,8 +144,10 @@ export struct SearchListPage {
         })
       }
 
-      if (!data.hasNextPage && this.dataSource.totalCount() >= 6) {
+      if (!data.hasNextPage && !this.hasFooterLine && this.dataSource.totalCount() >= 6) {
         //‘我是有底线的’，独占一行配置，因为使用sections分组配置后，WaterFlow的footer就不起作用了
+        //使用 hasFooterLine 标记保证分页到底时只追加一次，避免多次到底时重复出现
+        this.hasFooterLine = true
         data.guessYouLikeList.push(new Commodity(4))
         this.sections.push({
           itemsCount: 1,
@@ -180,94 +190,117 @@ export struct SearchListPage {
     this.searchCommodityList()
   }
 
-  build() {
-    RelativeContainer() {
-      List({ scroller: this.outsideListScroller }) {
-        ListItemGroup({ header: this.itemHead() }) {
-          ListItem() {
-            this.TopImageList()
-          }
-        }
+  aboutToDisappear(): void {
+    // 无需清理终点坐标：CartTargetManager 按 pageKey 隔离存储，本页数据不影响其他页面
+  }
 
-        ListItemGroup({ header: this.itemHeadTextTab() }) {
-          ListItem() {
-            Column() {
-              PullToRefresh({
-                changeStateOutside: (state) => {
-                  this.refreshState = state
-                  if (state == RefreshState.FREE) {
-                    //这里做个兜底，若onAreaChange()渲染的时候没有设置高度，在这里补上
-                    if (this.waterFlowHeight > 0) {
-                      this.pullToRefreshHeight = this.waterFlowHeight
-                      this.waterFlowHeight = 0
+  onPageShow(): void {
+    this.overlayActive = true;
+  }
+
+  /** 离开本页时卸载全局弹层，防止后台页面与目标页同时响应 emitter 出现重复弹框 */
+  onPageHide(): void {
+    this.overlayActive = false;
+  }
+
+  build() {
+    Stack() {
+      RelativeContainer() {
+        List({ scroller: this.outsideListScroller }) {
+          ListItemGroup({ header: this.itemHead() }) {
+            ListItem() {
+              this.TopImageList()
+            }
+          }
+
+          ListItemGroup({ header: this.itemHeadTextTab() }) {
+            ListItem() {
+              Column() {
+                PullToRefresh({
+                  changeStateOutside: (state) => {
+                    this.refreshState = state
+                    if (state == RefreshState.FREE) {
+                      //这里做个兜底，若onAreaChange()渲染的时候没有设置高度，在这里补上
+                      if (this.waterFlowHeight > 0) {
+                        this.pullToRefreshHeight = this.waterFlowHeight
+                        this.waterFlowHeight = 0
+                      }
                     }
-                  }
-                },
-                refreshConfigurator: this.refreshConfigurator,
-                // 必传项，需绑定传入主体布局内的列表或宫格组件
-                scroller: this.contentListScroller,
-                // 必传项，自定义主体布局，内部有列表或宫格组件
-                customList: () => {
-                  // 一个用@Builder修饰过的UI方法
-                  this.ContentView();
-                },
-                // 可选项，下拉刷新回调
-                onRefresh: () => {
-                  this.pageNo = 1
-                  return this.searchCommodityList()
-                },
-                // 可选项，上拉加载更多回调
-                onLoadMore: () => {
-                  this.pageNo++
-                  return this.searchCommodityList()
-                },
-                customLoad: null,
-                customRefresh: null,
-              })
-                .clip(true)
-                .height(this.pullToRefreshHeight)
-                .backgroundColor($r('[module_base].color.bg_color'))
+                  },
+                  refreshConfigurator: this.refreshConfigurator,
+                  // 必传项，需绑定传入主体布局内的列表或宫格组件
+                  scroller: this.contentListScroller,
+                  // 必传项，自定义主体布局，内部有列表或宫格组件
+                  customList: () => {
+                    // 一个用@Builder修饰过的UI方法
+                    this.ContentView();
+                  },
+                  // 可选项，下拉刷新回调
+                  onRefresh: () => {
+                    this.pageNo = 1
+                    return this.searchCommodityList()
+                  },
+                  // 可选项，上拉加载更多回调
+                  onLoadMore: () => {
+                    this.pageNo++
+                    return this.searchCommodityList()
+                  },
+                  customLoad: null,
+                  customRefresh: null,
+                })
+                  .clip(true)
+                  .height(this.pullToRefreshHeight)
+                  .backgroundColor($r('[module_base].color.bg_color'))
+              }
             }
           }
         }
+        .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
+          if (scrollOffset != 0) {
+            //非顶部不能刷新，否则会影响外部的List滚动
+            this.refreshConfigurator.setHasRefresh(false)
+
+            this.folded = this.outsideListScroller.currentOffset().yOffset + scrollOffset >= 45
+          }
+        })
+        .onReachStart(() => {
+          //滑动到顶部了 可以刷新
+          this.refreshConfigurator.setHasRefresh(true)
+        })
+        .clip(true)
+        .height('100%')
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.None)
+        .alignListItem(ListItemAlign.Start)
+        .sticky(StickyStyle.Header | StickyStyle.Footer) // 设置吸顶，实现粘性标题效果
+
+        //置顶按钮
+        Image($r("app.media.ic_to_top"))
+          .width(36)
+          .height(36)
+          .margin({ right: 12, bottom: 40 + MyApp.Size.naviBar })
+          .visibility(this.scrollOffset > 1000 ? Visibility.Visible : Visibility.None)
+          .onClick(() => {
+            this.contentListScroller.scrollToIndex(0)
+            this.scrollOffset = 0
+          })
+          .alignRules({
+            bottom: { anchor: '__container__', align: VerticalAlign.Bottom },
+            right: { anchor: '__container__', align: HorizontalAlign.End }
+          })
       }
-      .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
-        if (scrollOffset != 0) {
-          //非顶部不能刷新，否则会影响外部的List滚动
-          this.refreshConfigurator.setHasRefresh(false)
-
-          this.folded = this.outsideListScroller.currentOffset().yOffset + scrollOffset >= 45
-        }
-      })
-      .onReachStart(() => {
-        //滑动到顶部了 可以刷新
-        this.refreshConfigurator.setHasRefresh(true)
-      })
-      .clip(true)
+      .width('100%')
       .height('100%')
-      .scrollBar(BarState.Off)
-      .edgeEffect(EdgeEffect.None)
-      .alignListItem(ListItemAlign.Start)
-      .sticky(StickyStyle.Header | StickyStyle.Footer) // 设置吸顶，实现粘性标题效果
+      .padding({ top: MyApp.Size.statusBar })
 
-      //置顶按钮
-      Image($r("app.media.ic_to_top"))
-        .width(36)
-        .height(36)
-        .margin({ right: 12, bottom: 40 + MyApp.Size.naviBar })
-        .visibility(this.scrollOffset > 1000 ? Visibility.Visible : Visibility.None)
-        .onClick(() => {
-          this.contentListScroller.scrollToIndex(0)
-          this.scrollOffset = 0
-        })
-        .alignRules({
-          bottom: { anchor: '__container__', align: VerticalAlign.Bottom },
-          right: { anchor: '__container__', align: HorizontalAlign.End }
-        })
+      if (this.overlayActive) {
+        FlyToCartOverlay({ pageKey: 'search' })
+        LiveFreshSheetOverlay()
+        SkuSelectOverlay()
+      }
     }
     .width('100%')
     .height('100%')
-    .padding({ top: MyApp.Size.statusBar })
   }
 
   @Builder
@@ -347,6 +380,18 @@ export struct SearchListPage {
         this.outsideListScroller.scrollBy(0, scrollOffset)
       }
     })
+    .onReachEnd(() => {
+      // 到底自动加载下一页（无限滑动感知），保留 PullToRefresh.onLoadMore 作为手动兜底
+      // 若已追加过「我是有底线的」尾部提示，说明所有分页已到底，不再触发加载，避免反复无效请求导致状态卡死
+      if (this.hasFooterLine) {
+        return
+      }
+      this.refreshConfigurator.setHasLoadMore(true)
+      if (this.refreshState == RefreshState.FREE) {
+        this.pageNo++
+        this.searchCommodityList()
+      }
+    })
   }
 
   @Builder
@@ -408,50 +453,8 @@ export struct SearchListPage {
         AppRouter.toSearchPage(this.keyword, undefined, true)
       })
 
-      RelativeContainer() {
-        Image($r('app.media.ic_cart'))
-          .width(24)
-          .height(24)
-          .id('icon_cart')
-          .objectFit(ImageFit.Contain)
-          .alignRules({
-            bottom: { anchor: '__container__', align: VerticalAlign.Bottom }
-          })
-
-        Text((this.cartNum > 99) ? "99+" : `${this.cartNum}`)
-          .height(13)
-          .fontSize(10)
-          .width('auto')
-          .minFontSize(8)
-          .borderRadius(6)
-          .margin({ left: -10 })
-          .fontColor(Color.White)
-          .textAlign(TextAlign.Center)
-          .constraintSize({ minWidth: 13 })
-          .backgroundColor($r('[module_base].color.red_color'))
-          .visibility(this.cartNum > 0 ? Visibility.Visible : Visibility.None)
-          .padding({
-            top: 1,
-            bottom: 1,
-            left: 2,
-            right: 2
-          })
-          .alignRules({
-            top: { anchor: '__container__', align: VerticalAlign.Top },
-            left: { anchor: 'icon_cart', align: HorizontalAlign.End }
-          })
-      }
-      .width(45)
-      .height(30)
-      .padding({ left: 6, top: 2, bottom: 2 })
-      .margin({
-        bottom: 4,
-        right: 10,
-        left: 10
-      })
-      .onClick(async () => {
-        AppRouter.toCartPage();
-      })
+      // 购物车入口复用公共 CartEntryView，角标数量与全局购物车实时同步
+      CartEntryView({ pageKey: 'search' })
 
     }.height(45)
     .width('100%')
@@ -476,6 +479,7 @@ export struct SearchListPage {
             if (this.searchType != 0) {
               this.pageNo = 1
               this.searchType = 0
+              this.outsideListScroller.scrollEdge(Edge.Top);
               this.searchCommodityList()
             }
           })
@@ -493,6 +497,7 @@ export struct SearchListPage {
             if (this.searchType != 1) {
               this.pageNo = 1
               this.searchType = 1
+              this.outsideListScroller.scrollEdge(Edge.Top);
               this.searchCommodityList()
             }
           })
@@ -527,6 +532,7 @@ export struct SearchListPage {
 
           this.pageNo = 1
           this.searchType = 2
+          this.outsideListScroller.scrollEdge(Edge.Top);
           this.searchCommodityList()
         })
       }

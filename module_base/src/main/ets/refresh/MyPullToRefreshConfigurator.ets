@@ -27,6 +27,7 @@ export class PullToRefreshConfigurator {
   private listIsPlacement?: boolean = true; // 滑动结束后列表是否归位
   private animDuration?: number = 150; // 滑动结束后，回弹动画执行时间
   private refreshHeight?: number = 30; // 下拉动画高度
+  private refreshTopInset?: number = 0; // 下拉动画顶部避让高度（沉浸式页面避开状态栏/挖孔，0 表示不避让）
   private refreshBackgroundColor?: ResourceColor = 'rgba(0,0,0,0)'; // 下拉动画区域背景色
   private refreshContentBgColor?: ResourceColor = '#F0F0F0'; // 下拉内容区域背景色
   private refreshTextColor?: ResourceColor = '#999999'; // 下拉加载完毕后提示文本的字体颜色
@@ -124,6 +125,15 @@ export class PullToRefreshConfigurator {
 
   getRefreshHeight(): number {
     return this.refreshHeight !== undefined ? this.refreshHeight : 0;
+  }
+
+  setRefreshTopInset(refreshTopInset: number) {
+    this.refreshTopInset = refreshTopInset;
+    return this;
+  }
+
+  getRefreshTopInset(): number {
+    return this.refreshTopInset !== undefined ? this.refreshTopInset : 0;
   }
 
   setRefreshBackgroundColor(refreshBackgroundColor: ResourceColor) {
